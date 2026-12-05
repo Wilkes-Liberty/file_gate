@@ -42,7 +42,7 @@ final class UninstallCleanupTest extends KernelTestBase {
   }
 
   /**
-   * A token, jti, and OTP row are gone after uninstall.
+   * A token, jti, OTP, and primary-fields marker row are gone after uninstall.
    */
   public function testUninstallDeletesOwnedCollections(): void {
     $this->expirable(Token::TOKEN_COLLECTION)->setWithExpire('token-row', ['v' => 1], 3600);
@@ -51,6 +51,9 @@ final class UninstallCleanupTest extends KernelTestBase {
     $this->expirable(GrantInventory::REDEMPTION_COLLECTION)->setWithExpire('jti-row', 1, 3600);
     $this->expirable(GrantInventory::KILL_EXPIRY_COLLECTION)->setWithExpire('jti-row', 1, 3600);
     $this->expirable(Otp::STORE_COLLECTION)->setWithExpire('otp-row', ['attempts' => 0], 3600);
+    // Markers outlive unenrollment, so a leftover row after uninstall would
+    // still fail-close a reinstalled field with no enrollment.
+    $this->expirable(GrantInventory::PRIMARY_FIELDS_COLLECTION)->setWithExpire('field-row', ['v' => 1], 3600);
 
     // Snapshot names before uninstall: the module PSR-4 is unregistered.
     $collections = $this->ownedCollections();
@@ -80,6 +83,9 @@ final class UninstallCleanupTest extends KernelTestBase {
       GrantInventory::REDEMPTION_COLLECTION,
       GrantInventory::KILL_EXPIRY_COLLECTION,
       Otp::STORE_COLLECTION,
+      // Durable protection markers that survive unenrollment must still be
+      // deleted on uninstall.
+      GrantInventory::PRIMARY_FIELDS_COLLECTION,
     ];
   }
 
