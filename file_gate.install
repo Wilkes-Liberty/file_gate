@@ -17,7 +17,8 @@ use Drupal\file_gate\Service\GrantInventory;
  * Implements hook_uninstall().
  *
  * Core does not drop expirable key-value collections. Token hashes, OTP
- * rows, and grant-inventory / redemption records would otherwise remain.
+ * rows, grant-inventory / redemption records, and the durable primary-fields
+ * protection markers would otherwise remain.
  */
 function file_gate_uninstall(): void {
   $factory = \Drupal::service('keyvalue.expirable');
@@ -28,6 +29,10 @@ function file_gate_uninstall(): void {
     GrantInventory::FIELD_INDEX_COLLECTION,
     GrantInventory::REDEMPTION_COLLECTION,
     GrantInventory::KILL_EXPIRY_COLLECTION,
+    // Markers survive unenrollment by design. Core never drops expirable
+    // collections, so leftover rows would treat a reinstalled field as
+    // protected with no enrollment.
+    GrantInventory::PRIMARY_FIELDS_COLLECTION,
   ] as $collection) {
     $factory->get($collection)->deleteAll();
   }
