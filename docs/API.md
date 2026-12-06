@@ -40,7 +40,7 @@ For **assurance A2** (`verify_oidc_at_mint`): also send `Authorization: Bearer|D
 | `409` | The host media is unpublished. A named secret whose scope does not cover the media's file gets `404` instead. |
 | `422` | The file is not gated, or the media has no file. |
 | `429` | Rate limited (per client IP). |
-| `503` | No signing secret is configured — the module is failing closed. |
+| `503` | No signing secret is configured, or `audit_require_keyed` is on and the keyed audit append failed (generic body). |
 
 ### `GET /api/file-gate/download`
 
@@ -60,7 +60,9 @@ Redeemed by the visitor's browser. Query parameters:
 **Responses:** `200` streams the file (`Cache-Control: private, no-store`; a
 `Content-Disposition` of attachment or inline per the field/global setting);
 `403` when the grant is missing, expired, tampered, not yet valid, or spent;
-`404` when the file is unknown or not gated.
+`404` when the file is unknown or not gated; `503` when
+`audit_require_keyed` is on and the signed audit write failed (generic
+body, no file bytes).
 
 The `referrer_lock` method carries the same `exp`/`sig` as `signed_url` and adds
 no query parameter — it reads the request's `Origin` header (falling back to the

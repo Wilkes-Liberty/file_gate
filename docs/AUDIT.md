@@ -40,8 +40,10 @@ drush audit-chain:verify
 | `download_denied` | Hard grant reject (not soft step-up challenges) |
 | `otp_issue` | OTP code issued (never the code itself) |
 | `otp_denied` | Passcode request refused for field scope |
+| `otp_session` | OTP session cookie minted (never the passcode) |
 | `revoke` | Token or jti revoke |
 | `revoke_denied` | Revoke refused for field or `k` scope |
+| `grants_revoke_bulk` | Bulk signed_url jti revoke for a field |
 | `field_gating_refused` | A save that would gate a field on a non-private file scheme was refused. Metadata: `storage` (config name), `scheme`, `write` (`entity` or `config`) |
 
 Metadata promotes `entity_type` / `id` / `label` when present; free keys
