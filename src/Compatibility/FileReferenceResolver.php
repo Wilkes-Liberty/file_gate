@@ -213,6 +213,10 @@ class FileReferenceResolver {
       ->execute();
 
     if ($results) {
+      // Core 11.4 documents loadRevision() as returning a content entity, while
+      // 10.6 and 11.3 document the wider entity type. Read it as the wider type
+      // so the runtime fieldable check stays meaningful on every supported core.
+      /** @var \Drupal\Core\Entity\EntityInterface|null $revision */
       $revision = $storage->loadRevision(key($results));
       if ($revision !== NULL && !$revision instanceof FieldableEntityInterface) {
         throw new \UnexpectedValueException('The referencing revision is not fieldable.');
