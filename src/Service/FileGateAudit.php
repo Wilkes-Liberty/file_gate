@@ -79,7 +79,7 @@ final class FileGateAudit {
    *
    * @param string $operation
    *   Short verb: mint, mint_denied, download, download_denied, revoke,
-   *   otp_issue, bridge, webauthn_register, and similar.
+   *   otp_issue, otp_session, grants_revoke_bulk, and similar.
    * @param array<string, mixed> $metadata
    *   Prefer entity_type/id/label for promotion; free keys stay in JSON.
    *   Do not include secrets, full tokens, or original filenames.
