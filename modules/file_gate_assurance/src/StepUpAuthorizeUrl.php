@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Drupal\file_gate_assurance;
 
 /**
- * Builds IdP authorize URLs for assurance step-up (GH #42).
+ * Builds IdP authorize URLs for assurance step-up.
  *
  * Only absolute http(s) bases or site-relative paths from field config are
- * accepted (same open redirect rule as BridgeController; GH #62). Optional
+ * accepted (same open redirect rule as BridgeController). Optional
  * query params append acr_values and a return_to so Keycloak (or any OIDC
  * IdP) can force WebAuthn/PIV when the current SSO session lacks sufficient
  * ACR.

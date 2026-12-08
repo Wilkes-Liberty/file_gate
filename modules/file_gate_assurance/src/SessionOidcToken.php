@@ -11,7 +11,7 @@ namespace Drupal\file_gate_assurance;
  * (OpenIDConnectSession::saveAccessToken) are available same-origin without the
  * browser placing Bearer material in sessionStorage. Tokens may be stale after
  * the access lifetime — callers must still verify acr/aud via AssuranceVerifier
- * and fail closed on failure (GH #41).
+ * and fail closed on failure.
  *
  * No hard dependency on openid_connect: absent service ⇒ no token.
  */

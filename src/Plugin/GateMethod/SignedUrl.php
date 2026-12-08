@@ -90,7 +90,7 @@ class SignedUrl extends GateMethodBase {
   protected FileGateResolver $resolver;
 
   /**
-   * Jti inventory index (GH #44).
+   * Jti inventory index.
    */
   protected GrantInventory $grantInventory;
 
@@ -423,7 +423,7 @@ class SignedUrl extends GateMethodBase {
       // mintable method must expose and round-trip it: a submit handler that
       // rebuilds its settings from its own form values alone silently strips
       // a config-imported TRUE on the next form save — a silent security
-      // downgrade (d.o #3619534).
+      // downgrade.
       'require_identity_mint' => [
         '#type' => 'checkbox',
         '#title' => $this->t('Require acting account on mint'),

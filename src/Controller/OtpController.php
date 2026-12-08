@@ -123,7 +123,7 @@ final class OtpController implements ContainerInjectionInterface {
   }
 
   /**
-   * Exchanges email+otp for a short-lived cookie (no query secrets, GH #43).
+   * Exchanges email+otp for a short-lived cookie (no query secrets).
    *
    * Public endpoint (no mint secret). JSON body carries file, email, and otp.
    * Query-string otp is refused so the passcode cannot land in access logs
@@ -333,7 +333,7 @@ final class OtpController implements ContainerInjectionInterface {
     }
     // Hash with the authenticated mint secret (named or legacy), not only the
     // legacy download_secret — named-only deploys otherwise store unkeyed
-    // digests (GH #39 / d.o #3614253).
+    // digests.
     $secret_id = $this->activeSecret->isAuthenticated() ? $this->activeSecret->get() : NULL;
     $secret = $this->secrets->secretMaterial($secret_id);
     if ($secret === '') {

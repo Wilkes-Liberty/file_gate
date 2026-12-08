@@ -245,9 +245,8 @@ class FileReferenceResolver {
     if (!$entity instanceof TranslatableInterface) {
       throw new \UnexpectedValueException('The referencing entity lacks the translation contract.');
     }
-    // Iterate over the field items to find the referenced file and
-    // field name. We also iterate over all translations because a file
-    // can be linked to a language other than the default.
+    // Iterate over all translations because a file can be linked to a
+    // language other than the default.
     foreach ($entity->getTranslationLanguages() as $langcode => $language) {
       foreach ($entity->getTranslation($langcode)->get($field_name) as $item) {
         if ($file->id() == $item->{$field_column}) {
