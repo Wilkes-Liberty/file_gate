@@ -6,6 +6,26 @@ All notable changes to **File Gate** are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.15.1] - 2026-12-07
+
+### Changed
+- API and audit docs now match shipped 1.12+ HTTP/audit behaviour. Mint
+  `503` covers a missing signing secret or a failed `audit_require_keyed`
+  append. Download documents that same keyed `503` (generic body, no
+  bytes). The audit operations table and `FileGateAudit::log()` list
+  `otp_session` and `grants_revoke_bulk` instead of unused `bridge` /
+  `webauthn_register` verbs.
+
+### Fixed
+- Uninstall now deletes the durable primary-fields marker collection
+  (`file_gate_grant_primary_fields`). Drupal core never drops expirable
+  key-value stores, so leftover markers survived uninstall and, after a
+  reinstall, `GrantParticipation::protectsField()` treated those fields as
+  protected with no enrollment.
+
+### Tests
+- The supported-core job now qualifies against Drupal core 11.4.14, the release that fixes SA-CORE-2026-019; the 11.4.13 pin could no longer be installed because Composer blocks it for that advisory. `FileReferenceResolver::getReferencingRevision()` reads the loaded revision as the wider entity type, so PHPStan on core 11.4 no longer reports the fieldable check as always true while 10.6 and 11.3 keep the same runtime guard.
+
 ## [1.15.0] - 2026-11-21
 
 ### Security
