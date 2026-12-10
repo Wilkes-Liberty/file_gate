@@ -21,7 +21,7 @@ file_gate_assurance.bridge:
     # Restricts post-routing provider authentication to cookie. NOTE: this
     # cannot stop a GLOBAL provider (e.g. simple_oauth) from 401-ing a foreign
     # Bearer token pre-routing — that is the AuthorizationShield middleware's
-    # job (GH #56); the pin only covers non-global providers.
+    # job; the pin only covers non-global providers.
     _auth: ['cookie']
     no_cache: TRUE
 

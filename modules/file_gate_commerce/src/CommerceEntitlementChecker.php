@@ -39,7 +39,7 @@ final class CommerceEntitlementChecker implements EntitlementCheckerInterface {
     }
 
     try {
-      // Prefer SKU-scoped query when order items + variations exist (GH #45).
+      // Prefer SKU-scoped query when order items + variations exist.
       if ($this->entityTypeManager->hasDefinition('commerce_product_variation')
         && $this->entityTypeManager->hasDefinition('commerce_order_item')) {
         if ($this->entitledViaSkuIndex($account, $entitlement)) {
@@ -119,7 +119,7 @@ final class CommerceEntitlementChecker implements EntitlementCheckerInterface {
       ->accessCheck(FALSE)
       ->condition('uid', $account->id())
       ->condition('state', self::COMPLETED_STATES, 'IN')
-      // Cap blast radius for large B2B accounts (GH #45).
+      // Cap blast radius for large B2B accounts.
       ->range(0, 50)
       ->sort('order_id', 'DESC')
       ->execute();

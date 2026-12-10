@@ -224,7 +224,7 @@ final class MintController implements ContainerInjectionInterface {
       ], Response::HTTP_FORBIDDEN);
     }
 
-    // Optional identity-aware mint (#31): when the caller names an acting
+    // Optional identity-aware mint: when the caller names an acting
     // account, the mint must not exceed what that account could download.
     $identity_denied = $this->assertActingAccountAccess($file, $data);
     if ($identity_denied !== NULL) {

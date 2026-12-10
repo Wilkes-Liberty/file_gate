@@ -472,7 +472,7 @@ final class Assurance extends SignedUrl implements ContextualMintInterface, Chal
    */
   private function bearerToken(Request $request): ?string {
     // Read via the shield: on stacks with a global authentication provider
-    // the raw header was stashed into an attribute pre-routing (GH #56).
+    // the raw header was stashed into an attribute pre-routing.
     $authorization = AuthorizationShield::authorization($request);
     foreach (['Bearer ', 'DPoP '] as $scheme) {
       if (stripos($authorization, $scheme) === 0) {
@@ -563,7 +563,7 @@ final class Assurance extends SignedUrl implements ContextualMintInterface, Chal
         '#description' => $this->t('Stronger than A1: mint must present a Bearer/DPoP token whose <code>aud</code> is this field’s audience (use RFC 8693 token exchange or an IdP audience mapper). Fail closed when missing or insufficient <code>acr</code>. Requires issuer, audience, and accepted acr values.'),
       ],
       // require_identity_mint is inherited from SignedUrl's form and submit
-      // since d.o #3619534 promoted it to every mintable method.
+      // after it was promoted to every mintable method.
       'rp_id' => [
         '#type' => 'textfield',
         '#title' => $this->t('WebAuthn RP ID'),

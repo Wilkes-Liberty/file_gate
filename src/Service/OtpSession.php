@@ -10,7 +10,7 @@ use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
- * Short-lived HttpOnly cookie for OTP redeem without query secrets (GH #43).
+ * Short-lived HttpOnly cookie for OTP redeem without query secrets.
  *
  * After POST /api/file-gate/otp/session validates email+code, the cookie binds
  * file UUID + normalized email for a brief window so GET download must not put

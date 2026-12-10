@@ -29,7 +29,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Primary plain-link path:
  * 1. Browser GET download without Bearer → 401 / step-up HTML.
  * 2. Client presents OIDC (+ optional DPoP) here with the same grant query,
- *    or same-origin Drupal SSO supplies a session access token (GH #41).
+ *    or same-origin Drupal SSO supplies a session access token.
  * 3. Cookie set; client navigates to the same download URL (plain link).
  *
  * Does not stream bytes and does not burn max_uses.
@@ -105,9 +105,8 @@ final class BridgeController implements ContainerInjectionInterface {
     }
 
     // Live OIDC (+ optional DPoP). Prefer Authorization (raw, or stashed by
-    // the AuthorizationShield middleware on stacks with a global provider,
-    // GH #56); else same-origin SSO session token from openid_connect when
-    // allowed (GH #41).
+    // the AuthorizationShield middleware on stacks with a global provider);
+    // else same-origin SSO session token from openid_connect when allowed.
     $auth_request = $this->requestWithSessionToken($request, $gate['settings']);
     if (!$method->liveOidcSatisfied($auth_request)) {
       $this->logger->warning(
@@ -178,7 +177,7 @@ final class BridgeController implements ContainerInjectionInterface {
     // Integrator injects the access token after IdP login (sessionStorage or
     // window.fileGateAccessToken). login_url is loaded ONLY from the field's
     // step_up_login_url setting — never from the query string (open-redirect
-    // defense; GH #40 / d.o #3614254). mode=webauthn uses the WebAuthn API.
+    // defense). mode=webauthn uses the WebAuthn API.
     $login = $this->trustedStepUpLoginUrl($uuid, $request);
     $mode = (string) $request->query->get('mode', 'oidc');
     $assert_options = Url::fromRoute('file_gate_assurance.webauthn_assert_options', [], [
@@ -254,7 +253,7 @@ final class BridgeController implements ContainerInjectionInterface {
   }
 
   // Prefer same-origin SSO session (credentials include cookies) so a Drupal
-  // openid_connect login can satisfy bridge without sessionStorage (GH #41).
+  // openid_connect login can satisfy bridge without sessionStorage.
   async function trySessionBridge() {
     const res = await fetch(bridgePath, {
       method: 'POST',
@@ -429,7 +428,7 @@ HTML;
    *
    * Only http(s) absolute URLs or site-relative paths (a single leading
    * slash; same-origin by construction) from gate method settings are
-   * accepted (GH #62). Query parameters named login_url are intentionally
+   * accepted. Query parameters named login_url are intentionally
    * ignored.
    *
    * @param string $uuid
@@ -462,7 +461,7 @@ HTML;
     }
     // Absolute http(s), or a site-relative path with a single leading slash —
     // blocks javascript:, //network-path references, and other open
-    // redirects (GH #62).
+    // redirects.
     if (!$this->stepUpAuthorizeUrl->isTrustedBase($login)) {
       $this->logger->warning('Ignored untrusted step_up_login_url for file @uuid.', [
         '@uuid' => $uuid,
@@ -473,7 +472,7 @@ HTML;
     // Advertisement only: the cross-issuer union prompts the IdP; enforcement
     // at redemption uses the matched issuer's own acr list.
     $acr = TrustedIssuerSet::fromSettings($settings)->acrUnion();
-    // Append acr_values by default for Keycloak hardware ACR prompts (GH #42).
+    // Append acr_values by default for Keycloak hardware ACR prompts.
     $append_acr = !array_key_exists('step_up_append_acr', $settings)
       || !empty($settings['step_up_append_acr']);
     $acr_param = trim((string) ($settings['step_up_acr_param'] ?? 'acr_values'));
@@ -482,7 +481,7 @@ HTML;
     }
     // Fail closed: a base that passes isTrustedBase() but fails build()'s
     // parsing must not leak through as the raw setting — the built value is
-    // the only thing ever embedded in the page (GH #63 review).
+    // the only thing ever embedded in the page.
     return $this->stepUpAuthorizeUrl->build($login, $acr, '', [
       'append_acr' => $append_acr,
       'append_return' => FALSE,
@@ -491,7 +490,7 @@ HTML;
   }
 
   /**
-   * Uses openid_connect session token when Authorization is absent (GH #41).
+   * Uses openid_connect session token when Authorization is absent.
    *
    * @param \Symfony\Component\HttpFoundation\Request $request
    *   Incoming bridge request.
@@ -503,8 +502,7 @@ HTML;
    */
   private function requestWithSessionToken(Request $request, array $settings): Request {
     // Read via the shield: a stashed Bearer/DPoP value counts as presented
-    // Authorization even though the raw header was removed pre-routing
-    // (GH #56).
+    // Authorization even though the raw header was removed pre-routing.
     $authorization = AuthorizationShield::authorization($request);
     if ($authorization !== '') {
       return $request;

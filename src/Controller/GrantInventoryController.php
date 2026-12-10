@@ -19,7 +19,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * List and bulk-revoke signed_url jti inventory (GH #44).
+ * List and bulk-revoke signed_url jti inventory.
  *
  * Authenticated with the same shared secret as mint. Responses never include
  * secret material — only jti metadata.
