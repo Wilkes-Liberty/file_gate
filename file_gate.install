@@ -7,6 +7,8 @@
  * Status report findings live in \Drupal\file_gate\Hook\FileGateRequirements.
  */
 
+declare(strict_types=1);
+
 use Drupal\file_gate\Hook\FileGateRequirements;
 use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
 use Drupal\file_gate\Plugin\GateMethod\Otp;
