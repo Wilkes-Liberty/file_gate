@@ -19,7 +19,6 @@ dedup
 dpop
 e-mail
 exfiltration
-ffile
 footgun
 gateable
 gexp

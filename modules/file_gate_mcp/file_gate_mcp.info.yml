@@ -5,6 +5,9 @@ package: 'Security'
 # File Gate needs 11.4. Tool API declares ^10.5 || ^11, so this submodule
 # stays off Drupal 12.
 core_version_requirement: ^11.4
+# Drupal 11.4's own floor is PHP 8.3. The installer must refuse enable below
+# that even when composer.json is not in play.
+php: 8.3
 dependencies:
   - file_gate:file_gate
   - mcp_sentinel:mcp_sentinel (>=2.22.0)
