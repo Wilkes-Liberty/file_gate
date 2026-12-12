@@ -102,9 +102,9 @@ final class SessionBridge {
     if ($exp <= $now) {
       return NULL;
     }
-    // Cookie lifetime is already min(now + ttl, grant exp). A second
-    // grant-expiry claim was stored and never read. Decode keeps unknown
-    // keys; isSatisfied() only checks f, exp, and the grant-binding fields.
+    // Cookie lifetime is already min(now + ttl, grant exp). Decode keeps
+    // unknown keys; isSatisfied() only checks f, exp, and the grant-binding
+    // fields.
     $payload = [
       'v' => 1,
       'f' => $file_uuid,

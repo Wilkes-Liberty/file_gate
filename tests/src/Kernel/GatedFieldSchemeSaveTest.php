@@ -20,9 +20,6 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * A gated field on a public scheme is refused at save, on every write path.
- *
- * The form and the import validator were the only two guards. Anything else
- * that saved a field storage wrote the combination and left files public.
  */
 #[Group('file_gate')]
 #[RunTestsInSeparateProcesses]
