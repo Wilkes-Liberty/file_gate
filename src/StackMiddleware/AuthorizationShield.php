@@ -17,7 +17,7 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
  * global: TRUE) at KernelEvents::REQUEST priority 300 — before routing — so a
  * foreign IdP Bearer token on a File Gate endpoint is 401'd by the provider
  * before the route's controller can validate it. A route _auth option cannot
- * help: it is consulted only after routing (d.o #3614535).
+ * help: it is consulted only after routing.
  *
  * Middlewares run before all kernel event subscribers, so this stashes the
  * Bearer/DPoP Authorization value into a request attribute and removes the
