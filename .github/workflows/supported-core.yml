@@ -49,7 +49,10 @@ jobs:
               'require': {'composer/installers': '^2.3',
                           'drupal/core-recommended': core, 'drupal/core-dev': core,
                           'drupal/file_gate': '1.11.5'},
-              'config': {'allow-plugins': {'composer/installers': True,
+              # Qualification installs exact old cores to prove the support
+              # claim. Composer's security-advisory block would refuse them.
+              'config': {'audit': {'block-insecure': False},
+                  'allow-plugins': {'composer/installers': True,
                   'phpstan/extension-installer': True,
                   'dealerdirect/phpcodesniffer-composer-installer': True,
                   'php-http/discovery': True, 'drupal/core-composer-scaffold': False,
@@ -145,7 +148,10 @@ jobs:
               'require': {'composer/installers': '^2.3',
                           'drupal/core-recommended': core, 'drupal/core-dev': core,
                           'drupal/file_gate': '1.11.5'},
-              'config': {'allow-plugins': {'composer/installers': True,
+              # Qualification installs exact old cores to prove the support
+              # claim. Composer's security-advisory block would refuse them.
+              'config': {'audit': {'block-insecure': False},
+                  'allow-plugins': {'composer/installers': True,
                   'phpstan/extension-installer': True,
                   'dealerdirect/phpcodesniffer-composer-installer': True,
                   'php-http/discovery': True, 'drupal/core-composer-scaffold': False,
