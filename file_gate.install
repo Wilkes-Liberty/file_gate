@@ -9,18 +9,32 @@
 
 declare(strict_types=1);
 
+use Drupal\Core\Utility\UpdateException;
+use Drupal\file_gate\Exception\GrantParticipationException;
 use Drupal\file_gate\Hook\FileGateRequirements;
 use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
 use Drupal\file_gate\Plugin\GateMethod\Otp;
 use Drupal\file_gate\Plugin\GateMethod\Token;
+use Drupal\file_gate\Service\EnrolledGrantStore;
 use Drupal\file_gate\Service\GrantInventory;
+
+/**
+ * Implements hook_schema().
+ *
+ * Enrolled grant state: primary records, use counters, kill horizons and
+ * field protection markers. See EnrolledGrantStore.
+ */
+function file_gate_schema(): array {
+  return EnrolledGrantStore::schema();
+}
 
 /**
  * Implements hook_uninstall().
  *
- * Core does not drop expirable key-value collections. Token hashes, OTP
- * rows, grant-inventory / redemption records, and the durable primary-fields
- * protection markers would otherwise remain.
+ * Core drops the enrolled grant tables with the module schema. It does not
+ * drop expirable key-value collections. Token hashes, OTP rows,
+ * grant-inventory / redemption records, and protection markers written by
+ * earlier releases would otherwise remain.
  */
 function file_gate_uninstall(): void {
   $factory = \Drupal::service('keyvalue.expirable');
@@ -66,6 +80,64 @@ function file_gate_update_10002(): void {
     $config->set('audit_require_keyed', FALSE);
   }
   $config->save();
+}
+
+/**
+ * Move enrolled grant state into File Gate tables.
+ *
+ * Creates the enrolled grant tables, then moves the key/value rows of every
+ * protected field into them in one transaction. Each copy is verified against
+ * its source before the source is deleted. Any disagreement rolls the move
+ * back and fails the update, leaving the key/value rows in place. A rerun
+ * moves only what is still left.
+ */
+function file_gate_update_10003(): string {
+  $database = \Drupal::database();
+  $schema = $database->schema();
+  foreach (EnrolledGrantStore::schema() as $table => $definition) {
+    if (!$schema->tableExists($table)) {
+      $schema->createTable($table, $definition);
+    }
+  }
+  $store = new EnrolledGrantStore($database, \Drupal::time(), \Drupal::service('serialization.phpserialize'));
+  $moved = ['markers' => 0, 'grants' => 0, 'kills' => 0];
+  $transaction = $database->startTransaction();
+  try {
+    foreach ($store->legacyMarkedFields() as $field) {
+      foreach ($store->adoptField($field) as $kind => $count) {
+        $moved[$kind] += $count;
+      }
+    }
+    // Only a protected field can hold enrolled rows. One left behind means
+    // the source does not match what the move expects.
+    if ($store->legacyTableExists()) {
+      foreach ($store->legacy(GrantInventory::META_COLLECTION, current: TRUE) as $row) {
+        if (is_array($row['value']) && ($row['value']['transactional'] ?? FALSE) === TRUE) {
+          throw new GrantParticipationException('An enrolled grant record has no protected field.');
+        }
+      }
+      foreach ($store->legacy(GrantInventory::KILL_EXPIRY_COLLECTION, current: TRUE) as $row) {
+        if (is_array($row['value'])) {
+          throw new GrantParticipationException('An enrolled kill mark has no protected field.');
+        }
+      }
+    }
+  }
+  catch (\Throwable $exception) {
+    $transaction->rollBack();
+    throw new UpdateException('File Gate refused to move enrolled grant state, and left it unchanged: ' . $exception->getMessage());
+  }
+  // Drupal 11.3 added an explicit commit; Drupal 10.6 commits on release.
+  // @phpstan-ignore function.alreadyNarrowedType
+  if (method_exists($transaction, 'commitOrRelease')) {
+    $transaction->commitOrRelease();
+  }
+  unset($transaction);
+  return (string) t('Moved enrolled grant state into File Gate tables: @markers field markers, @grants grant records, @kills kill marks.', [
+    '@markers' => $moved['markers'],
+    '@grants' => $moved['grants'],
+    '@kills' => $moved['kills'],
+  ]);
 }
 
 /**

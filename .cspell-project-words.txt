@@ -49,6 +49,7 @@ spoofable
 themeless
 totp
 unconfigured
+unenrolling
 ungated
 ungating
 uninitialised
@@ -56,6 +57,7 @@ unkeyed
 unparseable
 unstashed
 unticked
+updb
 victimhash
 webauthn
 webcms

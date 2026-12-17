@@ -567,6 +567,13 @@ coordinates mint, redemption, and revoke with the site's resource writer
 locks and database transaction. See [transactional grant participation](docs/API.md#transactional-grant-participation)
 for the integration contract and storage requirements.
 
+Enrolled fields keep grant records, use counters, kill horizons and their
+protection marker in File Gate's own tables, not in core's shared
+`key_value_expire` table. A host can protect those tables at the database
+level so no other writer can lower a counter, shorten a kill or remove a
+marker. See [enrolled grant tables](docs/API.md#enrolled-grant-tables) for
+the tables to protect and the invariants a guard can check.
+
 ## Extending: writing a gate method
 
 A gate method answers "has this request passed the gate for this file?"

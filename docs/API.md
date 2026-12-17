@@ -343,10 +343,75 @@ if the revoke fails.
 - These methods return grant coordinates and state. They do not accept or
   return a signature, bearer URL, or subject binding.
 
-The participating paths require Drupal's native expirable database stores and
-per-grant database lock on the same connection. Create `key_value_expire`
-and `semaphore` before operating. Both tables must use InnoDB on MySQL.
+The participating paths keep enrolled state in File Gate's own tables on the
+default database connection, and require Drupal's per-grant database lock on
+that connection. File Gate creates the tables on install and in update
+`file_gate_update_10003`. Create `semaphore` before operating. On MySQL, the
+enrolled tables, `semaphore` and `key_value_expire` must use InnoDB.
 Alternative backends and mixed writer versions need separate qualification.
+
+### Enrolled grant tables
+
+Enrolled and previously enrolled fields store their grant state in four
+tables. Only File Gate writes them. Ordinary fields keep using core's
+`key_value_expire` table.
+
+| Table | Key | Holds |
+|---|---|---|
+| `file_gate_enrolled_grant` | `jti` | Primary grant record: field, file UUID, named class, method, signed expiry, use cap, `expire` |
+| `file_gate_enrolled_use` | `jti` | Use counter; `PHP_INT_MAX` marks a killed grant; `expire` |
+| `file_gate_enrolled_kill` | `jti` | Kill horizon (`expires_at`) and the grant coordinates it covers |
+| `file_gate_enrolled_field` | `field` | Durable protection marker: named class and method |
+
+To prove that no other database writer can undo a revoke, protect these
+tables at the database level. Grant writes on them only to the database
+role Drupal uses, and add a guard (a trigger, rule or audit) that enforces
+what File Gate already enforces in code:
+
+- `file_gate_enrolled_use.uses` never decreases for a row.
+- `file_gate_enrolled_kill.expires_at` never decreases while it is in the
+  future, and a kill row is never deleted before `expires_at`.
+- A `file_gate_enrolled_use` row with `uses = PHP_INT_MAX` is never deleted
+  before its `expire`.
+- A `file_gate_enrolled_field` row is never deleted or changed while the
+  module is installed. Only uninstall drops the table.
+- `file_gate_enrolled_grant` rows may be deleted. Revoke writes the kill
+  first, and absence of a record never proves revocation.
+
+Cron deletes rows whose `expire` (or `expires_at`) has passed, in batches of
+1,000 per table. A counter or kill always outlives the signed expiry of the
+grant it covers, so a guard can allow deletes where that column is in the
+past. Markers never expire.
+
+Consume and revoke stay atomic across concurrent requests. Each counter write
+is a conditional `UPDATE` that only applies when the row still holds the
+value read under the grant lock, so two requests cannot spend the same use.
+
+#### Upgrading
+
+`file_gate_update_10003` creates the tables, then moves the key/value rows of
+every protected field (marker, primary records, counters and typed kill
+marks) into them in one transaction. It verifies each copy against its
+source before deleting the source. It refuses and rolls back when:
+
+- a destination row already exists and disagrees with its source;
+- a source row is malformed;
+- an enrolled record or typed kill mark has no protected field.
+
+A refused update leaves the key/value rows unchanged and the update pending.
+Inspect the reported rows, resolve the conflict, and run `drush updb` again.
+A rerun only moves what is left. Until the update succeeds, enrolled
+operations fail closed, and ordinary fields work as before.
+
+A field enrolled in settings that has never completed an enrolled operation
+has no marker yet. Its earlier grants stay in the key/value store and are
+moved, in the same transaction, by the first operation that writes the
+marker. Ordinary counters and revokes in `key_value_expire` stay where they
+are and can only add uses to an enrolled grant.
+
+Rolling back to an earlier File Gate release after the update leaves enrolled
+state in tables that release does not read. Restore the database backup taken
+before the update instead. Keep the enrollment settings in place.
 All workers that can reach an enrolled field must run the same participation
 contract before the host relies on its writer fence. Coordinate enrollment
 and removal with the authority writer. At activation, call

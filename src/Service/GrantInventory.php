@@ -17,9 +17,11 @@ use Drupal\file_gate\ScopedGrantState;
 /**
  * Stores usage-limited signed grant state and operator inventory.
  *
- * The expirable store holds primary metadata per JTI. Ordinary fields use a
- * secondary per-field index. Protected fields inspect primary state directly.
- * Inventory does not replace HMAC validation.
+ * Ordinary fields keep primary metadata per JTI in the expirable key/value
+ * store, with a secondary per-field index. Enrolled and previously enrolled
+ * fields keep primary records, counters, kill horizons and their protection
+ * marker in File Gate's own tables; see EnrolledGrantStore. Inventory does
+ * not replace HMAC validation.
  */
 final class GrantInventory {
 
@@ -162,13 +164,7 @@ final class GrantInventory {
     $now = $this->time->getRequestTime();
     if ($this->usesPrimaryInventory($field)) {
       $this->participation->assertNativeStorage();
-      $primary = $this->participation->read(self::META_COLLECTION);
-      $rows = [];
-      foreach ($primary as $jti => $row) {
-        if (is_array($row['value']) && ($row['value']['field'] ?? NULL) === $field) {
-          $rows[$jti] = $row['value'];
-        }
-      }
+      $rows = array_map(static fn (array $row): mixed => $row['value'], $this->primaryRows($field));
     }
     else {
       $index = $this->fieldIndexStore()->get($field, []);
@@ -229,8 +225,34 @@ final class GrantInventory {
     if ($jti === '') {
       return NULL;
     }
+    $store = $this->participation?->store();
+    if ($store !== NULL && $store->tablesExist()) {
+      $row = $store->primary($jti);
+      if ($row !== NULL) {
+        return $row['value'];
+      }
+    }
     $meta = $this->metaStore()->get($jti);
     return is_array($meta) ? $meta : NULL;
+  }
+
+  /**
+   * Returns the highest recorded use count for a jti.
+   *
+   * Reads both the key/value counter and, once the update has created them,
+   * the File Gate counter of an enrolled grant. A kill reads as PHP_INT_MAX.
+   * This is a soft check only; redemption decides under the grant lock.
+   */
+  public function redemptions(string $jti): int {
+    if ($jti === '') {
+      return 0;
+    }
+    $uses = (int) $this->redemptionStore()->get($jti, 0);
+    $store = $this->participation?->store();
+    if ($store !== NULL && $store->tablesExist()) {
+      $uses = max($uses, $store->counter($jti)['value'] ?? 0);
+    }
+    return $uses;
   }
 
   /**
@@ -269,7 +291,9 @@ final class GrantInventory {
     }
     $ok = $this->runLocked(self::redemptionLockName($jti), function () use ($jti, $field, $ttl): bool {
       // A repeat without coordinates cannot replace an authoritative kill.
-      if (is_array($this->killExpiryStore()->get($jti))) {
+      $store = $this->participation?->store();
+      if (is_array($this->killExpiryStore()->get($jti))
+        || ($store !== NULL && $store->tablesExist() && $store->killMark($jti) !== NULL)) {
         throw new GrantParticipationException('The protected kill requires its original scope.');
       }
       // Read the expiry before forget() deletes the row that holds it.
@@ -299,12 +323,19 @@ final class GrantInventory {
     $participation = $this->requireParticipation();
     $ok = $participation->run('mint', $grant, function () use ($grant, $subject_hash, $sign, &$signature): bool {
       return $this->runLocked(self::redemptionLockName($grant->jti), function () use ($grant, $subject_hash, $sign, &$signature): bool {
+        $this->store()->adoptGrant($grant->jti, $grant->field);
         $state = $this->readState($grant);
         if ($state->metadataPresent || $state->uses > 0 || $state->killed || $grant->expiresAt <= $this->time->getCurrentTime()) {
           return FALSE;
         }
         $signature = $sign();
         $this->writeMetadata($grant, $subject_hash, TRUE);
+        // Start the counter at zero so every redemption is a conditional
+        // UPDATE of an existing row.
+        $store = $this->store();
+        if ($store->counter($grant->jti, TRUE) === NULL) {
+          $store->advanceCounter($grant->jti, NULL, 0, $grant->expiresAt);
+        }
         if (!$this->readState($grant)->enrolledMint) {
           throw new GrantParticipationException('The minted grant could not be verified.');
         }
@@ -323,12 +354,15 @@ final class GrantInventory {
   public function consumeScoped(ScopedGrant $grant): bool {
     return $this->requireParticipation()->run('redeem', $grant, function () use ($grant): bool {
       return $this->runLocked(self::redemptionLockName($grant->jti), function () use ($grant): bool {
-        $now = $this->time->getRequestTime();
+        $store = $this->store();
+        $store->adoptGrant($grant->jti, $grant->field);
         $state = $this->readState($grant);
         if (!$state->metadataPresent || $state->enrolledMint !== ($grant->gateMethod !== NULL) || $state->killed || $state->uses >= $grant->maxUses || $grant->expiresAt <= $this->time->getCurrentTime()) {
           return FALSE;
         }
-        $this->redemptionStore()->setWithExpire($grant->jti, $state->uses + 1, $grant->expiresAt - $now);
+        // A conditional write: it fails if another request moved the counter
+        // after readState() read it, whatever the lock backend did.
+        $store->advanceCounter($grant->jti, $store->counter($grant->jti, TRUE), $state->uses + 1, $grant->expiresAt);
         if ($this->readState($grant)->uses !== $state->uses + 1) {
           throw new GrantParticipationException('The redeemed use could not be verified.');
         }
@@ -385,7 +419,7 @@ final class GrantInventory {
     }
     $participation->assertNativeStorage();
     $out = [];
-    foreach ($participation->read(self::META_COLLECTION, current: TRUE, max_rows: $max_primary_rows) as $jti => $row) {
+    foreach ($this->primaryRows($field, TRUE, $max_primary_rows) as $jti => $row) {
       $meta = $row['value'];
       if (!is_array($meta) || !is_string($meta['field'] ?? NULL) || !is_string($meta['f'] ?? NULL)) {
         throw new GrantParticipationException('Primary grant coverage could not be established.');
@@ -421,6 +455,8 @@ final class GrantInventory {
     $operation = $cleanup ? 'cleanup_revoke' : 'revoke';
     $ok = $this->requireParticipation()->run($operation, $grant, function () use ($grant, $ttl, $cleanup, &$verified): bool {
       return $this->runLocked(self::redemptionLockName($grant->jti), function () use ($grant, $ttl, $cleanup, &$verified): bool {
+        $store = $this->store();
+        $store->adoptGrant($grant->jti, $grant->field);
         $state = $this->readState($grant);
         if (!$state->metadataPresent && !$state->killed) {
           return FALSE;
@@ -431,13 +467,11 @@ final class GrantInventory {
           $state->killExpiresAt ?? 0,
           $now + min(GrantParticipation::MAX_STORE_EXPIRY - $now, max(self::MIN_KILL_TTL, $ttl ?? self::DEFAULT_KILL_TTL)),
         );
-        $this->redemptionStore()->setWithExpire($grant->jti, PHP_INT_MAX, $horizon - $now);
-        $this->killExpiryStore()->setWithExpire($grant->jti, [
-          'expires_at' => $horizon,
-          'grant' => $grant->coordinates(),
-          'coordinated' => !$cleanup,
-        ], $horizon - $now);
-        $this->metaStore()->delete($grant->jti);
+        // Kill first, then drop the record: a failure in between leaves a
+        // killed grant that is still listed, never a live unlisted one.
+        $store->advanceCounter($grant->jti, $store->counter($grant->jti, TRUE), PHP_INT_MAX, $horizon);
+        $store->writeKill($grant->jti, $grant->coordinates(), $horizon, !$cleanup);
+        $store->deletePrimary($grant->jti);
         $verified = $this->readState($grant);
         if (!$verified->killed || $verified->coordinatedKill === $cleanup || $verified->metadataPresent || $verified->killExpiresAt < $horizon) {
           throw new GrantParticipationException('The full grant kill horizon could not be verified.');
@@ -455,21 +489,35 @@ final class GrantInventory {
    * Reads exact identity, usage and both actual kill row horizons.
    */
   private function readState(ScopedGrant $grant): ScopedGrantState {
-    $participation = $this->requireParticipation();
+    $store = $this->store();
+    $legacy = $store->legacyTableExists();
     $jti = $grant->jti;
-    $primary = $participation->read(self::META_COLLECTION, $jti, TRUE)[$jti] ?? NULL;
+    $primary = $store->primary($jti, TRUE);
+    // A field enrolled in settings that has never completed an operation has
+    // no marker yet, and its earlier grants are still in the key/value store.
+    if ($primary === NULL && $legacy && $store->marker($grant->field) === NULL) {
+      $primary = $store->legacy(self::META_COLLECTION, $jti, TRUE)[$jti] ?? NULL;
+    }
     if ($primary !== NULL && (!is_array($primary['value']) || $this->grantFromMetadata($jti, $primary['value'])->coordinates() !== $grant->coordinates()
       || $primary['expires'] < $grant->expiresAt)) {
       throw new GrantParticipationException('The primary grant identity could not be verified.');
     }
-    $redemption = $participation->read(self::REDEMPTION_COLLECTION, $jti, TRUE)[$jti] ?? NULL;
-    $uses = $redemption['value'] ?? 0;
-    if (!is_int($uses) || $uses < 0 || ($redemption !== NULL && $redemption['expires'] < $grant->expiresAt)) {
-      throw new GrantParticipationException('The grant counter could not be verified.');
+    $redemption = $store->counter($jti, TRUE);
+    $uses = 0;
+    // A key/value counter can only add uses. It covers ordinary revokes and
+    // redemptions recorded before the field was enrolled.
+    foreach ([$redemption, $legacy ? ($store->legacy(self::REDEMPTION_COLLECTION, $jti, TRUE)[$jti] ?? NULL) : NULL] as $counter) {
+      if ($counter === NULL) {
+        continue;
+      }
+      if (!is_int($counter['value']) || $counter['value'] < 0 || $counter['expires'] < $grant->expiresAt) {
+        throw new GrantParticipationException('The grant counter could not be verified.');
+      }
+      $uses = max($uses, $counter['value']);
     }
-    $mark = $participation->read(self::KILL_EXPIRY_COLLECTION, $jti, TRUE)[$jti] ?? NULL;
+    $mark = $store->killMark($jti, TRUE);
     $expiry = $mark['value']['expires_at'] ?? NULL;
-    $killed = $uses === PHP_INT_MAX && is_int($expiry)
+    $killed = $redemption !== NULL && $redemption['value'] === PHP_INT_MAX && is_int($expiry)
       && ($mark['value']['grant'] ?? NULL) === $grant->coordinates()
       && $expiry >= $grant->expiresAt + self::KILL_MARGIN
       && $mark['expires'] >= $expiry && $redemption['expires'] >= $expiry;
@@ -481,6 +529,35 @@ final class GrantInventory {
       ($primary['value']['transactional'] ?? FALSE) === TRUE,
       $killed && ($mark['value']['coordinated'] ?? FALSE) === TRUE,
     );
+  }
+
+  /**
+   * Reads live primary records of a protected field.
+   *
+   * @param string $field
+   *   The field storage key.
+   * @param bool $current
+   *   Whether to lock the rows when a transaction is open.
+   * @param int|null $max_rows
+   *   Refuse instead of truncating past this many scanned rows.
+   *
+   * @return array<string, array{value: mixed, expires: int}>
+   *   Records keyed by jti.
+   */
+  private function primaryRows(string $field, bool $current = FALSE, ?int $max_rows = NULL): array {
+    $store = $this->store();
+    $rows = $store->primaries($field, current: $current, max_rows: $max_rows);
+    if ($store->legacyTableExists() && $store->marker($field) === NULL) {
+      foreach ($store->legacy(self::META_COLLECTION, current: $current, max_rows: $max_rows) as $jti => $row) {
+        if (is_array($row['value']) && ($row['value']['field'] ?? NULL) === $field) {
+          $rows += [(string) $jti => $row];
+        }
+      }
+      if ($max_rows !== NULL && count($rows) > $max_rows) {
+        throw new GrantParticipationException('The primary scan exceeded its qualified limit.');
+      }
+    }
+    return $rows;
   }
 
   /**
@@ -511,6 +588,8 @@ final class GrantInventory {
     $meta = $grant->coordinates() + ['sh' => $subject_hash, 'created' => $now];
     if ($enrolled) {
       $meta['transactional'] = TRUE;
+      $this->store()->insertPrimary($meta, $now + max(1, $grant->expiresAt - $now));
+      return;
     }
     $this->metaStore()->setWithExpire($grant->jti, $meta, max(1, $grant->expiresAt - $now));
   }
@@ -520,6 +599,13 @@ final class GrantInventory {
    */
   private function requireParticipation(): GrantParticipation {
     return $this->participation ?? throw new GrantParticipationException('The native grant participant is unavailable.');
+  }
+
+  /**
+   * Returns the enrolled grant store without permitting fallback.
+   */
+  private function store(): EnrolledGrantStore {
+    return $this->requireParticipation()->store();
   }
 
   /**

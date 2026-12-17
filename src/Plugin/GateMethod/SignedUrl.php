@@ -210,8 +210,12 @@ class SignedUrl extends GateMethodBase {
       if ($token === '' || $max <= 0) {
         return FALSE;
       }
-      $store = $this->keyValueExpirableFactory->get(GrantInventory::REDEMPTION_COLLECTION);
-      if ((int) $store->get($token, 0) >= $max) {
+      try {
+        if ($this->grantInventory->redemptions($token) >= $max) {
+          return FALSE;
+        }
+      }
+      catch (GrantParticipationException) {
         return FALSE;
       }
     }

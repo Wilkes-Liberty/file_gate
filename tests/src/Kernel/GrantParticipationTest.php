@@ -21,6 +21,7 @@ use Drupal\file_gate\Controller\GrantInventoryController;
 use Drupal\file_gate\Controller\MintController;
 use Drupal\file_gate\Controller\RevokeController;
 use Drupal\file_gate\Exception\GrantParticipationException;
+use Drupal\file_gate\Service\EnrolledGrantStore;
 use Drupal\file_gate\Service\GrantInventory;
 use Drupal\system\FileDownloadController;
 use PHPUnit\Framework\Attributes\Group;
@@ -85,6 +86,7 @@ final class GrantParticipationTest extends KernelTestBase {
 
     $database = $this->container->get('database');
     $database->schema()->createTable('key_value_expire', DatabaseStorageExpirable::schemaDefinition());
+    $this->installSchema('file_gate', array_keys(EnrolledGrantStore::schema()));
     $lock = $this->container->get('lock');
     $lock->acquire('test-grant-schema');
     $lock->release('test-grant-schema');
@@ -204,16 +206,16 @@ final class GrantParticipationTest extends KernelTestBase {
     $file = $this->file();
     $database = $this->container->get('database');
     $driver = $database->databaseType();
-    $collection = GrantInventory::PRIMARY_FIELDS_COLLECTION;
+    $table = EnrolledGrantStore::FIELD_TABLE;
     if ($driver === 'pgsql') {
-      $database->query("CREATE FUNCTION {file_gate_fixture_reject}() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN IF NEW.collection = ''$collection'' THEN RAISE EXCEPTION ''fixture write failure''; END IF; RETURN NEW; END;'", [], ['allow_delimiter_in_query' => TRUE]);
-      $database->query("CREATE TRIGGER file_gate_fixture_reject BEFORE INSERT ON {key_value_expire} FOR EACH ROW EXECUTE FUNCTION {file_gate_fixture_reject}()");
+      $database->query("CREATE FUNCTION {file_gate_fixture_reject}() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''fixture write failure''; END;'", [], ['allow_delimiter_in_query' => TRUE]);
+      $database->query("CREATE TRIGGER file_gate_fixture_reject BEFORE INSERT ON {{$table}} FOR EACH ROW EXECUTE FUNCTION {file_gate_fixture_reject}()");
     }
     elseif ($driver === 'mysql') {
-      $database->query("ALTER TABLE {key_value_expire} ADD CONSTRAINT {file_gate_fixture_reject} CHECK ([collection] <> '$collection')");
+      $database->query("ALTER TABLE {{$table}} ADD CONSTRAINT {file_gate_fixture_reject} CHECK ([field] = '')");
     }
     else {
-      $database->query("CREATE TEMP TRIGGER file_gate_fixture_reject BEFORE INSERT ON {key_value_expire} WHEN NEW.collection = '$collection' BEGIN SELECT RAISE(ABORT, 'fixture write failure'); END", [], ['allow_delimiter_in_query' => TRUE]);
+      $database->query("CREATE TEMP TRIGGER file_gate_fixture_reject BEFORE INSERT ON {{$table}} BEGIN SELECT RAISE(ABORT, 'fixture write failure'); END", [], ['allow_delimiter_in_query' => TRUE]);
     }
     try {
       $this->assertSame(503, $this->mint($file)->getStatusCode());
@@ -224,11 +226,11 @@ final class GrantParticipationTest extends KernelTestBase {
     }
     finally {
       if ($driver === 'pgsql') {
-        $database->query('DROP TRIGGER file_gate_fixture_reject ON {key_value_expire}');
+        $database->query("DROP TRIGGER file_gate_fixture_reject ON {{$table}}");
         $database->query('DROP FUNCTION {file_gate_fixture_reject}()');
       }
       elseif ($driver === 'mysql') {
-        $database->query('ALTER TABLE {key_value_expire} DROP CONSTRAINT {file_gate_fixture_reject}');
+        $database->query("ALTER TABLE {{$table}} DROP CONSTRAINT {file_gate_fixture_reject}");
       }
       else {
         $database->query('DROP TRIGGER file_gate_fixture_reject');
@@ -432,10 +434,9 @@ final class GrantParticipationTest extends KernelTestBase {
     $this->assertTrue($this->inventory()->scopedState($grant)->killed);
 
     $database = $this->container->get('database');
-    $database->update('key_value_expire')
+    $database->update(EnrolledGrantStore::USE_TABLE)
       ->fields(['expire' => $grant->expiresAt + GrantInventory::KILL_MARGIN - 1])
-      ->condition('collection', GrantInventory::REDEMPTION_COLLECTION)
-      ->condition('name', $grant->jti)
+      ->condition('jti', $grant->jti)
       ->execute();
     $this->assertFalse($this->inventory()->scopedState($grant)->killed);
     $this->assertNull($this->inventory()->scopedState($grant)->killExpiresAt);
