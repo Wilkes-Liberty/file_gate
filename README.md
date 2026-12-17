@@ -199,10 +199,9 @@ Per-field `method_settings`:
 | `tokens` | Array of **SHA-256 hashes** of pre-shared tokens (e.g. `hash('sha256', $token)`). Store hashes only — never the plaintext token, which travels only in the recipient's link. Leave empty to disable pre-shared mode. |
 
 Tokens are stored and configured only as hashes, so a store or config dump yields
-no usable credentials. Like *Signed URL*'s usage counter, the revocation store is
-a fast key/value store, not a lock: a redemption whose use-increment races a
-manual revocation could admit one extra request. Adequate for lead-gen and
-distribution; not a hard licensing lock.
+no usable credentials. Redeem and revoke take `GrantLockTrait` so concurrent
+redeem/revoke cannot double-spend or resurrect a revoked row under normal
+contention (fail closed on lock failure).
 
 #### Referrer lock method
 
@@ -486,9 +485,9 @@ knows who is asking.
 - **No path disclosure.** The signed URL carries the file UUID, not the
   `private://` path; delivery streams `BinaryFileResponse` with
   `Cache-Control: private, no-store`.
-- **Usage limits are approximate.** The redemption counter is a fast key/value
-  store, not a lock; a tight race could allow one extra redemption. Adequate for
-  lead-gen and casual limits, not for hard licensing.
+- **Usage limits are locked.** Redemption counters and token consume use
+  `GrantLockTrait` so concurrent redeem/revoke cannot double-spend or resurrect
+  a revoked row under normal contention (fail closed on lock failure).
 
 ### The trust boundary — read this before deploying
 

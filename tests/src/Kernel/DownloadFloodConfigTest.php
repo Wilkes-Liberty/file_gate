@@ -125,7 +125,7 @@ final class DownloadFloodConfigTest extends KernelTestBase {
       $flood->register('file_gate.download_deny', 60, self::IP);
     }
 
-    // 119 events: the deny still reaches the grant check and registers #120.
+    // 119 events: the next deny still reaches the grant check (event 120).
     $this->denyDownload($file);
     $this->assertFalse(
       $this->isDenyAllowed(120),
