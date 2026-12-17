@@ -6,6 +6,30 @@ All notable changes to **File Gate** are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.15.2] - 2026-12-17
+
+### Changed
+- Enrolled grant fields now keep grant records, use counters, kill horizons and
+  the field protection marker in File Gate tables instead of core's shared
+  `key_value_expire` table, so a host can protect them at the database level.
+  Update `file_gate_update_10003` moves existing enrolled rows in one verified
+  transaction and refuses on any disagreement. Cron removes expired rows.
+  Ordinary fields are unchanged.
+- Module info files now declare the PHP floors Drupal's installer actually
+  enforces (`8.2` on the base module, `8.3` on the 11.4-only submodules). A
+  tarball enable on an older runtime is refused instead of fatalling on
+  `readonly` classes. The Composer constraint is unchanged (`>=8.2`).
+
+### Docs
+- Operator-facing README usage-limit copy now matches `GrantLockTrait` /
+  SECURITY.md (locked, fail closed). The 1.12.0 ADR/SECURITY alignment
+  already said this; README still described unlocked / approximate limits.
+- Runtime source comments no longer suffix explanations with GitHub or
+  drupal.org ticket ids. Tests, CHANGELOG, and docs still carry those links.
+- Runtime comments that still named a drupal.org ticket, described the removed
+  grant-expiry claim, or treated the gated-field form and import validator as
+  the only write-path guards now match shipped behavior.
+
 ## [1.15.1] - 2026-12-07
 
 ### Changed
