@@ -44,13 +44,18 @@ services:
       - '@logger.channel.file_gate'
       - '@config.factory'
 
+  file_gate.enrolled_grant_store:
+    class: Drupal\file_gate\Service\EnrolledGrantStore
+    arguments:
+      - '@database'
+      - '@datetime.time'
+      - '@serialization.phpserialize'
+
   file_gate.grant_participation:
     class: Drupal\file_gate\Service\GrantParticipation
     arguments:
       - '@database'
-      - '@keyvalue.expirable'
-      - '@datetime.time'
-      - '@serialization.phpserialize'
+      - '@file_gate.enrolled_grant_store'
       - '@lock'
       - '@?file_gate.grant_participant'
 

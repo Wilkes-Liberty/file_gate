@@ -4,15 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\file_gate\Service;
 
-use Drupal\Component\Datetime\TimeInterface;
-use Drupal\Component\Serialization\SerializationInterface;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Database\Transaction;
 use Drupal\Core\Database\Transaction\ClientConnectionTransactionState;
 use Drupal\Core\Database\Transaction\TransactionManagerBase;
-use Drupal\Core\KeyValueStore\DatabaseStorage;
-use Drupal\Core\KeyValueStore\DatabaseStorageExpirable;
-use Drupal\Core\KeyValueStore\KeyValueExpirableFactoryInterface;
 use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\Core\Lock\LockBackendInterface;
 use Drupal\Core\Site\Settings;
@@ -32,7 +27,6 @@ final class GrantParticipation {
 
   public const SETTINGS_KEY = 'file_gate.transactional_grant_fields';
   public const MAX_STORE_EXPIRY = 2147483647;
-  private const TABLE = 'key_value_expire';
   private const METHOD_CLASSES = [
     'signed_url' => SignedUrl::class,
     'assurance' => Assurance::class,
@@ -43,12 +37,17 @@ final class GrantParticipation {
    */
   public function __construct(
     private readonly Connection $database,
-    private readonly KeyValueExpirableFactoryInterface $factory,
-    private readonly TimeInterface $time,
-    private readonly SerializationInterface $serializer,
+    private readonly EnrolledGrantStore $store,
     private readonly LockBackendInterface $lock,
     private readonly ?GrantParticipantInterface $participant = NULL,
   ) {}
+
+  /**
+   * Returns the store that holds enrolled grant state.
+   */
+  public function store(): EnrolledGrantStore {
+    return $this->store;
+  }
 
   /**
    * Returns whether this field requires transactional grant operations.
@@ -64,18 +63,16 @@ final class GrantParticipation {
     if ($field === '' || $this->enrolled($field)) {
       return $field !== '';
     }
-    try {
-      // Use the same native table even when the site's active factory was
-      // replaced. Losing a backend cannot make a protected field ordinary.
-      return $this->read(GrantInventory::PRIMARY_FIELDS_COLLECTION, $field) !== [];
+    // Read the File Gate tables directly, even when the site's key/value
+    // factory was replaced. Losing a backend cannot make a protected field
+    // ordinary. A marker an earlier release wrote, and the update has not
+    // moved yet, also protects the field.
+    if ($this->store->tablesExist() && $this->store->marker($field) !== NULL) {
+      return TRUE;
     }
-    catch (GrantParticipationException $exception) {
-      if ($this->database->schema()->tableExists(self::TABLE)) {
-        throw $exception;
-      }
-      // A fresh site with no expirable storage has never persisted a marker.
-      return FALSE;
-    }
+    // A fresh site with no expirable storage has never persisted a marker.
+    return $this->store->legacyTableExists()
+      && $this->store->legacy(GrantInventory::PRIMARY_FIELDS_COLLECTION, $field) !== [];
   }
 
   /**
@@ -155,8 +152,8 @@ final class GrantParticipation {
       if ($nested || $this->enrolled($grant->field)) {
         throw new GrantParticipationException('Cleanup requires a previously enrolled field.');
       }
-      $marker = $this->read(GrantInventory::PRIMARY_FIELDS_COLLECTION, $grant->field)[$grant->field] ?? NULL;
-      if ($marker === NULL || $marker['expires'] !== self::MAX_STORE_EXPIRY || !is_array($marker['value'])) {
+      $marker = $this->store->marker($grant->field, TRUE);
+      if ($marker === NULL || $marker['expires'] !== self::MAX_STORE_EXPIRY) {
         throw new GrantParticipationException('Cleanup requires a durable field scope.');
       }
       $this->assertGrantScope($grant, $marker['value']);
@@ -317,29 +314,14 @@ final class GrantParticipation {
   }
 
   /**
-   * Proves the exact active stores use the qualified native connection.
+   * Proves enrolled grant state uses the qualified native connection.
    *
-   * Drupal's native store provides no public connection accessor. An exact
-   * class check and the inherited storage properties fail closed on any
-   * replacement whose connection, table, serialization or time is uncertain.
+   * Enrolled state lives in File Gate's own tables on the File Gate
+   * connection. The per-grant lock must use that connection too, and on
+   * MySQL every table that an enrolled operation writes must be transactional.
    */
   public function assertNativeStorage(): void {
     try {
-      foreach ([
-        GrantInventory::META_COLLECTION,
-        GrantInventory::REDEMPTION_COLLECTION,
-        GrantInventory::KILL_EXPIRY_COLLECTION,
-        GrantInventory::PRIMARY_FIELDS_COLLECTION,
-      ] as $collection) {
-        $store = $this->factory->get($collection);
-        if ($store::class !== DatabaseStorageExpirable::class || $store->getCollectionName() !== $collection
-          || (new \ReflectionProperty(DatabaseStorage::class, 'connection'))->getValue($store) !== $this->database
-          || (new \ReflectionProperty(DatabaseStorage::class, 'table'))->getValue($store) !== self::TABLE
-          || (new \ReflectionProperty(DatabaseStorage::class, 'serializer'))->getValue($store) !== $this->serializer
-          || (new \ReflectionProperty(DatabaseStorageExpirable::class, 'time'))->getValue($store) !== $this->time) {
-          throw new GrantParticipationException('The active grant store is not the qualified native store.');
-        }
-      }
       $lock = $this->lock;
       // This exact core proxy is generated when the service container boots.
       if ($lock::class === 'Drupal\\Core\\ProxyClass\\Lock\\DatabaseLockBackend') {
@@ -351,13 +333,18 @@ final class GrantParticipation {
       }
       $driver = $this->database->databaseType();
       if (!in_array($driver, ['sqlite', 'pgsql', 'mysql'], TRUE)
-        || !$this->database->schema()->tableExists(self::TABLE)
+        || !$this->store->tablesExist()
         || !$this->database->schema()->tableExists('semaphore')) {
         throw new GrantParticipationException('The grant database or required storage tables are unavailable.');
       }
       if ($driver === 'mysql') {
+        $tables = [...array_keys(EnrolledGrantStore::schema()), 'semaphore'];
+        // Adoption deletes rows an earlier release wrote, in the same root.
+        if ($this->store->legacyTableExists()) {
+          $tables[] = EnrolledGrantStore::LEGACY_TABLE;
+        }
         $options = $this->database->getConnectionOptions();
-        foreach ([self::TABLE, 'semaphore'] as $table) {
+        foreach ($tables as $table) {
           $engine = $this->database->query('SELECT ENGINE FROM information_schema.TABLES WHERE TABLE_SCHEMA = :schema AND TABLE_NAME = :table', [
             ':schema' => $options['database'],
             ':table' => $this->database->getPrefix() . $table,
@@ -377,70 +364,21 @@ final class GrantParticipation {
   }
 
   /**
-   * Reads native expirable rows and propagates unreadable or corrupt state.
-   *
-   * Native key/value methods may treat a missing table as empty. A strict
-   * read also returns the actual storage expiry of each counter and mark.
-   *
-   * @return array<string, array{value: mixed, expires: int}>
-   *   The rows, keyed by their exact name.
-   */
-  public function read(string $collection, ?string $name = NULL, bool $current = FALSE, ?int $max_rows = NULL): array {
-    try {
-      $query = $this->database->select(self::TABLE, 'kv')
-        ->fields('kv', ['collection', 'name', 'value', 'expire'])
-        ->condition('collection', $collection)
-        ->condition('expire', $this->time->getRequestTime(), '>');
-      if ($name !== NULL) {
-        $query->condition('name', $name);
-      }
-      // A MySQL root may already have established a repeatable-read snapshot
-      // before waiting on the host fence. Read the current rows under it.
-      if ($current && $this->database->inTransaction()) {
-        $query->forUpdate();
-      }
-      if ($max_rows !== NULL) {
-        if ($max_rows < 1 || $max_rows === PHP_INT_MAX) {
-          throw new GrantParticipationException('The primary scan limit is invalid.');
-        }
-        $query->range(0, $max_rows + 1);
-      }
-      $rows = [];
-      foreach ($query->execute() as $row) {
-        if ($max_rows !== NULL && count($rows) === $max_rows) {
-          throw new GrantParticipationException('The primary scan exceeded its qualified limit.');
-        }
-        if ($row->collection !== $collection || ($name !== NULL && $row->name !== $name)) {
-          throw new GrantParticipationException('A stored grant key differs from the requested key.');
-        }
-        $value = is_resource($row->value) ? stream_get_contents($row->value) : $row->value;
-        $rows[$row->name] = [
-          'value' => $this->serializer->decode($value),
-          'expires' => (int) $row->expire,
-        ];
-      }
-      return $rows;
-    }
-    catch (GrantParticipationException $exception) {
-      throw $exception;
-    }
-    catch (\Throwable) {
-      throw new GrantParticipationException('The native grant state could not be read.');
-    }
-  }
-
-  /**
    * Keeps the field fail closed after an enrollment change.
+   *
+   * The first marker for a field also adopts the field's rows that an earlier
+   * release left in the key/value store, in the same transaction.
    */
   private function persistProtection(string $field): void {
-    $collection = GrantInventory::PRIMARY_FIELDS_COLLECTION;
     $scope = $this->qualifiedScope($field);
-    $marker = $this->factory->get($collection);
-    if (!$marker->has($field)) {
-      $marker->setWithExpireIfNotExists($field, $scope, self::MAX_STORE_EXPIRY - $this->time->getRequestTime());
+    if ($scope === NULL) {
+      throw new GrantParticipationException('The durable field protection could not be verified.');
     }
-    $row = $this->read($collection, $field)[$field] ?? NULL;
-    if ($scope === NULL || $row === NULL || $row['value'] !== $scope || $row['expires'] < self::MAX_STORE_EXPIRY) {
+    if ($this->store->marker($field, TRUE) === NULL) {
+      $this->store->insertMarker($field, $scope);
+      $this->store->adoptField($field);
+    }
+    if (($this->store->marker($field, TRUE)['value'] ?? NULL) !== $scope) {
       throw new GrantParticipationException('The durable field protection could not be verified.');
     }
   }

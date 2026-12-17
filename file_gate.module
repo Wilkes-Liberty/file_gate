@@ -373,3 +373,16 @@ function _file_gate_apply_field_gating(FieldStorageConfigInterface $field_storag
 function file_gate_field_storage_config_presave(FieldStorageConfigInterface $storage): void {
   \Drupal::service(GatedFieldSchemeGuard::class)->presave($storage);
 }
+
+/**
+ * Implements hook_cron().
+ *
+ * Deletes expired enrolled grant records, counters and kill horizons in
+ * bounded batches. Field protection markers never expire.
+ */
+function file_gate_cron(): void {
+  $store = \Drupal::service('file_gate.enrolled_grant_store');
+  if ($store->tablesExist()) {
+    $store->garbageCollect();
+  }
+}

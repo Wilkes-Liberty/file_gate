@@ -24,6 +24,7 @@ use Drupal\file\Entity\File;
 use Drupal\file\FileInterface;
 use Drupal\file_gate\Controller\DownloadController;
 use Drupal\file_gate\Controller\MintController;
+use Drupal\file_gate\Service\EnrolledGrantStore;
 use Drupal\file_gate\StackMiddleware\AuthorizationShield;
 use Firebase\JWT\JWT;
 use GuzzleHttp\Client;
@@ -158,6 +159,7 @@ final class AssuranceTest extends KernelTestBase {
   public function testEnrolledAssuranceRequiresIdentityAndProof(): void {
     $database = $this->container->get('database');
     $database->schema()->createTable('key_value_expire', DatabaseStorageExpirable::schemaDefinition());
+    $this->installSchema('file_gate', array_keys(EnrolledGrantStore::schema()));
     $lock = $this->container->get('lock');
     $lock->acquire('test-grant-schema');
     $lock->release('test-grant-schema');
