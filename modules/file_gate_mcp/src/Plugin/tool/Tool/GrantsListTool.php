@@ -26,7 +26,8 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       label: new TranslatableMarkup('Field'),
       description: new TranslatableMarkup('Field storage key, entity_type.field_name. Must be a gated field.'),
       required: TRUE,
-      constraints: ['Regex' => ['pattern' => '/^[a-z][a-z0-9_]{0,31}\.[a-z][a-z0-9_]{0,31}$/D']],
+      // Same FIELD_KEY that fieldKey() re-checks for PHP callers.
+      constraints: ['Regex' => ['pattern' => self::FIELD_KEY]],
     ),
   ],
 )]
