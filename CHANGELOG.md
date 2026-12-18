@@ -6,6 +6,13 @@ All notable changes to **File Gate** are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.15.3] - 2026-12-18
+
+### Changed
+- File Gate MCP list and revoke tools now share the field-key and grant-id
+  input patterns as named constants instead of pasting the same regex in each
+  attribute and in `run()`. Accepted inputs are unchanged.
+
 ## [1.15.2] - 2026-12-17
 
 ### Changed
