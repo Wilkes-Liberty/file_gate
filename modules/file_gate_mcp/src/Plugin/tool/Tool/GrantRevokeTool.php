@@ -27,14 +27,16 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
       label: new TranslatableMarkup('Field'),
       description: new TranslatableMarkup('Field storage key the grant was minted for, entity_type.field_name.'),
       required: TRUE,
-      constraints: ['Regex' => ['pattern' => '/^[a-z][a-z0-9_]{0,31}\.[a-z][a-z0-9_]{0,31}$/D']],
+      // Same FIELD_KEY that fieldKey() re-checks for PHP callers.
+      constraints: ['Regex' => ['pattern' => self::FIELD_KEY]],
     ),
     'grant_id' => new InputDefinition(
       data_type: 'string',
       label: new TranslatableMarkup('Grant id'),
       description: new TranslatableMarkup('The grant id from file_gate_grants_list.'),
       required: TRUE,
-      constraints: ['Regex' => ['pattern' => '/^[A-Za-z0-9_-]{8,128}$/D']],
+      // Same GRANT_ID that run() re-checks for PHP callers.
+      constraints: ['Regex' => ['pattern' => self::GRANT_ID]],
     ),
   ],
 )]
@@ -79,7 +81,8 @@ final class GrantRevokeTool extends FileGateToolBase {
   protected function run(array $values): array {
     $field = $this->fieldKey($values['field'] ?? NULL);
     $jti = is_string($values['grant_id'] ?? NULL) ? trim($values['grant_id']) : '';
-    if (!preg_match('/^[A-Za-z0-9_-]{8,128}$/D', $jti)) {
+    // PHP callers skip Tool API constraints; refuse anything GRANT_ID rejects.
+    if (!preg_match(self::GRANT_ID, $jti)) {
       throw new \InvalidArgumentException('Invalid grant id.');
     }
     if (!in_array($field, array_column($this->gatedFields->fields(), 'storage'), TRUE)) {

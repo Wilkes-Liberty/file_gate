@@ -35,6 +35,11 @@ abstract class FileGateToolBase extends McpGovernedToolBase {
   protected const FIELD_KEY = '/^[a-z][a-z0-9_]{0,31}\.[a-z][a-z0-9_]{0,31}$/D';
 
   /**
+   * Grant id shape: 8-128 URL-safe characters.
+   */
+  protected const GRANT_ID = '/^[A-Za-z0-9_-]{8,128}$/D';
+
+  /**
    * Largest JSON result a tool returns, in bytes.
    *
    * The resolved profile's response-size cap applies when it is lower.
