@@ -15,7 +15,6 @@ use Drupal\file_gate\Exception\GrantParticipationException;
 use Drupal\file_gate\GrantParticipantInterface;
 use Drupal\file_gate\Plugin\GateMethod\SignedUrl;
 use Drupal\file_gate\ScopedGrant;
-use Drupal\file_gate_assurance\Plugin\GateMethod\Assurance;
 use Drupal\sqlite\Driver\Database\sqlite\PDOConnection as LegacySqlitePdoConnection;
 
 /**
@@ -29,7 +28,7 @@ final class GrantParticipation {
   public const MAX_STORE_EXPIRY = 2147483647;
   private const METHOD_CLASSES = [
     'signed_url' => SignedUrl::class,
-    'assurance' => Assurance::class,
+    'assurance' => 'Drupal\file_gate_assurance\Plugin\GateMethod\Assurance',
   ];
 
   /**
