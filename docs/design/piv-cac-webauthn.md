@@ -191,11 +191,11 @@ The original note treated Model A as the decoupled default. What shipped:
   claims as unescaped `key=value` joined by `&` with no value escaping, so a raw
   `sub` containing `&`/`=` could collide. Never bind a raw `sub`; never bind an
   `amr` array (the signer is scalar-only) — bind one normalized level.
-- **Prerequisite refactor:** `SignedUrl::grants()` reconstructs the signed claim
-  set from a hard-coded allowlist (`exp`, `nbf`, `jti`, `max`). A claim-binding
-  subclass cannot reuse it (the parent won't reconstruct `aal`/`sub_hash`, so the
-  HMAC fails closed). `SignedUrl` must first expose an overridable claim-key seam,
-  with tests proving `signed_url` / `token` / `referrer_lock` are unaffected.
+- **Claim-key seam (shipped):** `SignedUrl::grants()` reconstructs the signed
+  claim set from `signedClaimKeys()`. A claim-binding subclass lists extra keys
+  there and returns their values from `extraMintClaims()`, so the HMAC includes
+  `aal`/`sub_hash`. Regression tests cover that `signed_url` / `token` /
+  `referrer_lock` are unaffected.
 
 ## Architecture
 
@@ -203,15 +203,14 @@ The original note treated Model A as the decoupled default. What shipped:
   (core File only). It provides the assurance method(s), a provider-agnostic
   OIDC/JWT verification service (OIDC discovery + JWKS), typed config schema, and a
   settings form.
-- **No interface break:** verify the token in the mint controller / a service (it
-  already holds the request), passing verified claims to the method via
-  configuration or a narrow optional `AssuranceAwareGateMethodInterface` the
-  controller feature-detects. The `mint(FileInterface): ?array` signature does not
-  change (third-party plugins implement it).
-- **Extends `signed_url`?** Model A: yes, after the claim-seam refactor. Model B:
-  only if it also mints a signed URL binding `sub_hash`/`aal` plus a live check; a
-  purely live method (mint returns `NULL`, like `authenticated`) should not extend
-  `signed_url`.
+- **No interface break:** the mint controller feature-detects
+  `ContextualMintInterface` and passes the request to `mintWithContext()` so a
+  method can bind request-scoped claims. The `mint(FileInterface): ?array`
+  signature does not change (third-party plugins implement it).
+- **Extends `signed_url`?** Model A: yes, via the shipped `signedClaimKeys()` /
+  `extraMintClaims()` seam. Model B: only if it also mints a signed URL binding
+  `sub_hash`/`aal` plus a live check; a purely live method (mint returns `NULL`,
+  like `authenticated`) should not extend `signed_url`.
 - **JWT verification (normative):** configure the IdP by **issuer URL**; use OIDC
   discovery to find the JWKS. Select the verification key by trusted JWKS `kid`,
   and allowlist acceptable `alg` values for that key type (e.g. RS256/PS256 for
