@@ -2,17 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Drupal\Tests\file_gate\Unit;
+namespace Drupal\Tests\file_gate_assurance\Unit;
 
 use Drupal\file_gate_assurance\StepUpAuthorizeUrl;
 use Drupal\Tests\UnitTestCase;
+use PHPUnit\Framework\Attributes\Group;
 
 /**
  * Unit tests for IdP step-up authorize URL builder (GH #42).
  *
- * @group file_gate
  * @coversDefaultClass \Drupal\file_gate_assurance\StepUpAuthorizeUrl
  */
+#[Group('file_gate')]
 final class StepUpAuthorizeUrlTest extends UnitTestCase {
 
   /**
