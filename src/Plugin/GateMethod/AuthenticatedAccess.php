@@ -60,14 +60,6 @@ final class AuthenticatedAccess extends GateMethodBase {
   /**
    * {@inheritdoc}
    */
-  public function mint(FileInterface $file): ?array {
-    // Nothing to pre-issue; access is decided live in grants().
-    return NULL;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
   public function fieldSettingsForm(array $settings): array {
     return [
       'roles' => [

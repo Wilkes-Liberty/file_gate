@@ -8,6 +8,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\PluginBase;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\file\FileInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -41,6 +42,15 @@ abstract class GateMethodBase extends PluginBase implements GateMethodInterface,
    */
   public function description(): string {
     return (string) ($this->pluginDefinition['description'] ?? '');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function mint(FileInterface $file): ?array {
+    // Live-decision default: nothing to pre-issue; access is decided in
+    // grants().
+    return NULL;
   }
 
   /**
