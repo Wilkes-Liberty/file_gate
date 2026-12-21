@@ -61,14 +61,6 @@ final class CommerceGate extends GateMethodBase {
   /**
    * {@inheritdoc}
    */
-  public function mint(FileInterface $file): ?array {
-    // Access is decided live so entitlement is re-checked every request.
-    return NULL;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
   public function fieldSettingsForm(array $settings): array {
     return [
       'sku' => [

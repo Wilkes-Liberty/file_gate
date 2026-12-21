@@ -68,14 +68,6 @@ final class FormGate extends GateMethodBase {
   /**
    * {@inheritdoc}
    */
-  public function mint(FileInterface $file): ?array {
-    // Access is decided live from the per-session grant recorded on submit.
-    return NULL;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
   public function fieldSettingsForm(array $settings): array {
     return [
       'ttl' => [

@@ -149,14 +149,6 @@ final class Otp extends GateMethodBase {
   /**
    * {@inheritdoc}
    */
-  public function mint(FileInterface $file): ?array {
-    // Nothing to pre-issue; the redemption carries the email + code.
-    return NULL;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
   public function fieldSettingsForm(array $settings): array {
     return [
       'ttl' => [
