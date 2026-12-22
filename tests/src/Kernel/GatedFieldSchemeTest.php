@@ -113,7 +113,7 @@ final class GatedFieldSchemeTest extends KernelTestBase {
 
     $this->assertArrayHasKey('file_gate_public_gated_fields', $requirements);
     $this->assertSame(
-      (enum_exists(RequirementSeverity::class) ? RequirementSeverity::Error : 2),
+      RequirementSeverity::Error,
       $requirements['file_gate_public_gated_fields']['severity'],
     );
     $this->assertStringContainsString(
