@@ -119,7 +119,7 @@ jobs:
           ran="$(python3 -c "import xml.etree.ElementTree as ET; print(sum(1 for c in ET.parse('/tmp/junit-mcp.xml').getroot().iter('testcase') if c.find('skipped') is None))")"
           test "$ran" -ge 10 || { echo "::error::Expected at least 10 MCP tool tests to run, got ${ran}"; exit 1; }
 
-  # PHP 8.3 is this job's runtime, not the project floor (PHP 8.2).
+  # PHP 8.3 is this job's runtime and the project floor.
   # Some rules only report below 8.4.
   phpstan:
     name: PHPStan (PHP 8.3)
