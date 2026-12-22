@@ -69,6 +69,10 @@ jobs:
           cp web/core/assets/scaffold/files/default.settings.php web/sites/default/
           cp web/core/assets/scaffold/files/default.services.yml web/sites/default/
           cp ../file_gate_src/tests/fixtures/drupal-autoload.php web/autoload.php
+          # .gitattributes export-ignores tests, and Composer's path mirror
+          # honours export-ignore. Restore them from the checkout.
+          (cd ../file_gate_src && git ls-files -z -- tests '*/tests/*' | tar --null -T - -cf -) \
+            | tar -xf - -C web/modules/contrib/file_gate
       - name: Run base-module security and behavior suite
         env:
           SIMPLETEST_DB: 'sqlite://localhost/:memory:'
@@ -168,6 +172,10 @@ jobs:
           cp web/core/assets/scaffold/files/default.settings.php web/sites/default/
           cp web/core/assets/scaffold/files/default.services.yml web/sites/default/
           cp ../file_gate_src/tests/fixtures/drupal-autoload.php web/autoload.php
+          # .gitattributes export-ignores tests, and Composer's path mirror
+          # honours export-ignore. Restore them from the checkout.
+          (cd ../file_gate_src && git ls-files -z -- tests '*/tests/*' | tar --null -T - -cf -) \
+            | tar -xf - -C web/modules/contrib/file_gate
       - name: Run grant storage suites
         env:
           SIMPLETEST_DB: ${{ matrix.url }}
