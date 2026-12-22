@@ -6,6 +6,20 @@ All notable changes to **File Gate** are documented here. The format is based on
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-21
+
+### Added
+- `GateMethodBase` now implements `mint()` and returns NULL, the live-decision
+  default. A gate method that decides access in `grants()` no longer needs its
+  own `mint()`. The bundled authenticated, OTP, form and commerce methods
+  inherit it; their behavior is unchanged.
+
+### Docs
+- The PIV/CAC + WebAuthn design note now matches the shipped
+  `signedClaimKeys()` / `extraMintClaims()` seam and `ContextualMintInterface`
+  instead of describing a pending claim-key refactor and a never-shipped
+  `AssuranceAwareGateMethodInterface`.
+
 ## [1.15.3] - 2026-12-18
 
 ### Changed
