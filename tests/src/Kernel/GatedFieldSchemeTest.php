@@ -124,22 +124,6 @@ final class GatedFieldSchemeTest extends KernelTestBase {
   }
 
   /**
-   * The legacy bridge is silent on modern core and outside runtime.
-   */
-  public function testLegacyBridgeDoesNotDuplicateRuntimeFindings(): void {
-    $this->container->get('module_handler')->loadInclude('file_gate', 'install');
-
-    // The include really loaded, so the absence below means something.
-    $this->assertTrue(function_exists('file_gate_update_10001'));
-    $this->assertSame([], file_gate_requirements('install'));
-    if (version_compare(\Drupal::VERSION, '11.2', '>=')) {
-      $this->makeStorage('field_legacy_bridge', 'public', TRUE);
-      $this->assertSame([], file_gate_requirements('runtime'));
-      $this->assertArrayHasKey('file_gate_public_gated_fields', $this->runtimeRequirements());
-    }
-  }
-
-  /**
    * An ungated public field is normal and must not be reported.
    *
    * Most file fields on most sites are exactly this, so a false positive here

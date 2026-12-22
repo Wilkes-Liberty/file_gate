@@ -17,13 +17,8 @@ trait RuntimeRequirementsTrait {
    */
   private function runtimeRequirements(): array {
     $module_handler = $this->container->get('module_handler');
-    $legacy = version_compare(\Drupal::VERSION, '11.2', '<');
-    if ($legacy) {
-      $module_handler->loadInclude('file_gate', 'install');
-    }
-    $hook = $legacy ? 'requirements' : 'runtime_requirements';
-    $this->assertTrue($module_handler->hasImplementations($hook, 'file_gate'));
-    $requirements = $module_handler->invoke('file_gate', $hook, $legacy ? ['runtime'] : []);
+    $this->assertTrue($module_handler->hasImplementations('runtime_requirements', 'file_gate'));
+    $requirements = $module_handler->invoke('file_gate', 'runtime_requirements');
     $this->assertIsArray($requirements);
     return $requirements;
   }

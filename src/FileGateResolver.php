@@ -8,7 +8,6 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\StreamWrapper\StreamWrapperManagerInterface;
 use Drupal\file\FileInterface;
 use Drupal\file\FileReferenceResolver;
-use Drupal\file_gate\Compatibility\FileReferenceResolver as LegacyFileReferenceResolver;
 use Drupal\file_gate\Service\GrantParticipation;
 
 /**
@@ -47,7 +46,7 @@ final class FileGateResolver {
   /**
    * Constructs the resolver.
    *
-   * @param \Drupal\file\FileReferenceResolver|\Drupal\file_gate\Compatibility\FileReferenceResolver $fileReferenceResolver
+   * @param \Drupal\file\FileReferenceResolver $fileReferenceResolver
    *   Core's resolver or its revision-aware backport for older core.
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
    *   The entity type manager (loads field storage configs).
@@ -59,7 +58,7 @@ final class FileGateResolver {
    *   Optional plugin manager for enrolled gate implementation verification.
    */
   public function __construct(
-    private readonly FileReferenceResolver|LegacyFileReferenceResolver $fileReferenceResolver,
+    private readonly FileReferenceResolver $fileReferenceResolver,
     private readonly EntityTypeManagerInterface $entityTypeManager,
     private readonly StreamWrapperManagerInterface $streamWrapperManager,
     private readonly ?GrantParticipation $participation = NULL,
