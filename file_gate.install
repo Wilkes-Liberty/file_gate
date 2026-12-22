@@ -11,8 +11,6 @@ declare(strict_types=1);
 
 use Drupal\Core\Utility\UpdateException;
 use Drupal\file_gate\Exception\GrantParticipationException;
-use Drupal\file_gate\Hook\FileGateRequirements;
-use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
 use Drupal\file_gate\Plugin\GateMethod\Otp;
 use Drupal\file_gate\Plugin\GateMethod\Token;
 use Drupal\file_gate\Service\EnrolledGrantStore;
@@ -127,26 +125,11 @@ function file_gate_update_10003(): string {
     $transaction->rollBack();
     throw new UpdateException('File Gate refused to move enrolled grant state, and left it unchanged: ' . $exception->getMessage());
   }
-  // Drupal 11.3 added an explicit commit; Drupal 10.6 commits on release.
-  // @phpstan-ignore function.alreadyNarrowedType
-  if (method_exists($transaction, 'commitOrRelease')) {
-    $transaction->commitOrRelease();
-  }
+  $transaction->commitOrRelease();
   unset($transaction);
   return (string) t('Moved enrolled grant state into File Gate tables: @markers field markers, @grants grant records, @kills kill marks.', [
     '@markers' => $moved['markers'],
     '@grants' => $moved['grants'],
     '@kills' => $moved['kills'],
   ]);
-}
-
-/**
- * Implements hook_requirements() for Drupal 10.
- */
-#[LegacyRequirementsHook]
-function file_gate_requirements(string $phase): array {
-  if ($phase !== 'runtime' || version_compare(\Drupal::VERSION, '11.2', '>=')) {
-    return [];
-  }
-  return \Drupal::service(FileGateRequirements::class)->runtime();
 }

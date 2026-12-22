@@ -1,9 +1,7 @@
 services:
 
   file_gate.file_references:
-    class: Drupal\file_gate\Compatibility\FileReferenceResolver
-    factory: ['Drupal\file_gate\Compatibility\FileReferenceResolverFactory', create]
-    arguments: ['@service_container']
+    alias: Drupal\file\FileReferenceResolver
 
   Drupal\file_gate\Hook\GatedFieldSchemeGuard:
     arguments: ['@file_gate.audit']

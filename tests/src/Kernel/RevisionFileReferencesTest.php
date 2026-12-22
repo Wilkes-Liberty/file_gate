@@ -10,17 +10,16 @@ use Drupal\entity_test\Entity\EntityTestRev;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\file\Entity\File;
-use Drupal\file_gate\Compatibility\FileReferenceResolver;
 use Drupal\file_gate\FileGateResolver;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
- * Historical references remain gated when older core lacks the native resolver.
+ * Files referenced only by an older revision remain gated.
  */
 #[Group('file_gate')]
 #[RunTestsInSeparateProcesses]
-final class LegacyFileReferencesTest extends KernelTestBase {
+final class RevisionFileReferencesTest extends KernelTestBase {
 
   /**
    * {@inheritdoc}
@@ -51,15 +50,15 @@ final class LegacyFileReferencesTest extends KernelTestBase {
     ])->save();
     $file = File::create(['uri' => 'private://qualification.txt', 'status' => 1]);
     $file->save();
-    $references = new FileReferenceResolver(
-      $this->container->get('entity_type.manager'),
-      $this->container->get('file.usage'),
-    );
+    $references = $this->container->get('file_gate.file_references');
     $this->assertSame([], iterator_to_array($references->getReferences($file)));
     $host = EntityTestRev::create(['name' => 'Synthetic host', 'field_gated' => ['target_id' => $file->id()]]);
     $host->save();
     $original_revision = $host->getRevisionId();
     $this->container->get('file.usage')->add($file, 'file', 'entity_test_rev', (string) $host->id());
+    // Core's resolver caches per request, and a file usage write does not
+    // invalidate that cache. Each step below models a new request.
+    $this->container->get('cache.memory')->deleteAll();
     $current = iterator_to_array($references->getReferences($file));
     $this->assertCount(1, $current);
     $this->assertSame((string) $host->id(), (string) $current[0]->id);

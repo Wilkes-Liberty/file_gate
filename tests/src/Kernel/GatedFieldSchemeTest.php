@@ -113,7 +113,7 @@ final class GatedFieldSchemeTest extends KernelTestBase {
 
     $this->assertArrayHasKey('file_gate_public_gated_fields', $requirements);
     $this->assertSame(
-      (enum_exists(RequirementSeverity::class) ? RequirementSeverity::Error : 2),
+      RequirementSeverity::Error,
       $requirements['file_gate_public_gated_fields']['severity'],
     );
     $this->assertStringContainsString(
@@ -121,22 +121,6 @@ final class GatedFieldSchemeTest extends KernelTestBase {
       (string) $requirements['file_gate_public_gated_fields']['value'],
       'The finding must name the field so an operator can act on it.',
     );
-  }
-
-  /**
-   * The legacy bridge is silent on modern core and outside runtime.
-   */
-  public function testLegacyBridgeDoesNotDuplicateRuntimeFindings(): void {
-    $this->container->get('module_handler')->loadInclude('file_gate', 'install');
-
-    // The include really loaded, so the absence below means something.
-    $this->assertTrue(function_exists('file_gate_update_10001'));
-    $this->assertSame([], file_gate_requirements('install'));
-    if (version_compare(\Drupal::VERSION, '11.2', '>=')) {
-      $this->makeStorage('field_legacy_bridge', 'public', TRUE);
-      $this->assertSame([], file_gate_requirements('runtime'));
-      $this->assertArrayHasKey('file_gate_public_gated_fields', $this->runtimeRequirements());
-    }
   }
 
   /**

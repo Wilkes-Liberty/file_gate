@@ -265,8 +265,8 @@ final class GrantParticipation {
       return $client->inTransaction();
     }
 
-    // Drupal's legacy SQLite connection opens its root with SQL. PHP 8.2
-    // and 8.3 only track transactions opened through PDO itself. SQLite
+    // Drupal's legacy SQLite connection opens its root with SQL. PHP 8.3
+    // only tracks transactions opened through PDO itself. SQLite
     // refuses a new BEGIN while a root is active. On an idle connection the
     // deferred probe starts an empty transaction, which we roll back.
     try {

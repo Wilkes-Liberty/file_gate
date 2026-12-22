@@ -320,7 +320,7 @@ final class ScopedSecretsTest extends KernelTestBase {
     // implementation invoke() returns NULL, so assert there is one.
     $requirements = $this->runtimeRequirements();
     $this->assertArrayHasKey('file_gate_unscoped_named_secrets', $requirements);
-    $this->assertSame((enum_exists(RequirementSeverity::class) ? RequirementSeverity::Error : 2), $requirements['file_gate_unscoped_named_secrets']['severity']);
+    $this->assertSame(RequirementSeverity::Error, $requirements['file_gate_unscoped_named_secrets']['severity']);
   }
 
   /**

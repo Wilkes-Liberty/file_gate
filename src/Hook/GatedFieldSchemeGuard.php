@@ -34,9 +34,7 @@ final class GatedFieldSchemeGuard {
   #[Hook('field_storage_config_presave')]
   public function presave(FieldStorageConfigInterface $storage): void {
     $new = self::offendingScheme($storage);
-    // Both API generations remain supported; newer core knows this method.
-    // @phpstan-ignore function.alreadyNarrowedType
-    $original = $storage->isNew() ? NULL : (method_exists($storage, 'getOriginal') ? $storage->getOriginal() : ($storage->original ?? NULL));
+    $original = $storage->isNew() ? NULL : $storage->getOriginal();
     $before = $original instanceof FieldStorageConfigInterface ? self::offendingScheme($original) : NULL;
 
     if (GatedFieldSchemeRule::isRefused($new, $before)) {
