@@ -2,7 +2,7 @@ name: 'File Gate'
 type: module
 description: 'Gate access to private files with pluggable methods (short-lived signed URLs, authenticated access, …) and deliver them to any decoupled front end.'
 package: 'Security'
-core_version_requirement: ^10.6 || ^11.3 || ^12
+core_version_requirement: ^11.4 || ^12
 # Composer already requires PHP >=8.2. Drupal's installer only enforces this
 # key, so a tarball enable on 8.1 would fatal on readonly classes.
 php: 8.2

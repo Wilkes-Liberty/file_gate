@@ -95,14 +95,11 @@ its own endpoint, only after a pluggable **gate method** approves the request.
 
 ## Requirements
 
-- **Base module: Drupal 10.6 / PHP 8.2, Drupal 11.3+ / PHP 8.3+, or Drupal 12.**
-  Drupal 11.4 uses core's `FileReferenceResolver`; older core uses a
-  revision-aware backport with the same host and field access checks.
-  The backport recomputes references because older core cannot invalidate the
-  native resolver's cache tags.
-- Optional submodules retain their separately declared Drupal 11.4 floor.
-  The supported-core workflow exercises the base module; the existing full
-  suite covers optional integrations.
+- **Drupal 11.4 or later / PHP 8.3+, or Drupal 12.** File references resolve
+  through core's `FileReferenceResolver`. Optional submodules declare the same
+  Drupal 11.4 floor. The supported-core workflow exercises the base module on
+  the 11.4 floor and the current 11.x minor; the full suite covers optional
+  integrations.
 - A configured **private file system** (`file_private_path`).
 - A **signing secret**, injected from the environment (below).
 

@@ -16,10 +16,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { core: '~10.6.0', php: '8.2' }
-          - { core: '~11.3.0', php: '8.3' }
+          # Drupal 11.4 is the floor; 11.5 is the current 11.x minor.
+          - { core: '~11.4.0', php: '8.3' }
           - { core: '11.4.14', php: '8.4' }
           - { core: '~11.4.0', php: '8.4' }
+          - { core: '~11.5.0', php: '8.4' }
     steps:
       - uses: actions/checkout@v4
         with:
@@ -93,11 +94,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        core: ['~10.6.0', '~11.4.0']
+        core: ['~11.4.0', '~11.5.0']
         db: [mysql, pgsql]
         include:
-          - { core: '~10.6.0', php: '8.2' }
-          - { core: '~11.4.0', php: '8.4' }
+          - { core: '~11.4.0', php: '8.3' }
+          - { core: '~11.5.0', php: '8.4' }
           - { db: mysql, url: 'mysql://root:root@127.0.0.1:3306/drupal' }
           - { db: pgsql, url: 'pgsql://postgres:postgres@127.0.0.1:5432/drupal' }
     services:
