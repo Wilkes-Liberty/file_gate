@@ -1,7 +1,16 @@
 services:
 
   file_gate.file_references:
-    alias: Drupal\file\FileReferenceResolver
+    class: Drupal\file_gate\FreshFileReferenceResolver
+    arguments:
+      - '@entity_type.manager'
+      - '@file_gate.file_references.memory_cache'
+      - '@file.usage'
+
+  file_gate.file_references.memory_cache:
+    class: Drupal\Core\Cache\MemoryCache\MemoryCache
+    arguments: ['@datetime.time']
+    public: false
 
   Drupal\file_gate\Hook\GatedFieldSchemeGuard:
     arguments: ['@file_gate.audit']
