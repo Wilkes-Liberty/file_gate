@@ -235,7 +235,7 @@ final class EnrolledGrantStorageTest extends KernelTestBase {
     // A repeat revoke in a host root keeps or extends the horizon.
     $root = $this->container->get('database')->startTransaction();
     $repeat = $this->inventory()->revokeScoped($grant);
-    unset($root);
+    $root->commitOrRelease();
     $this->assertGreaterThanOrEqual($kill['value']['expires_at'], $repeat->killExpiresAt);
     $this->assertSame($repeat->killExpiresAt, $this->store()->killMark($grant->jti)['value']['expires_at']);
   }

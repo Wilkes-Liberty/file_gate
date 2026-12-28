@@ -179,7 +179,6 @@ final class GrantParticipationTest extends KernelTestBase {
     $this->assertTrue($state->killed);
     $this->assertGreaterThanOrEqual($grant->expiresAt + GrantInventory::KILL_MARGIN, $state->killExpiresAt);
     $root->rollBack();
-    unset($root);
     $this->assertFalse($database->inTransaction());
     $rolled_back = $this->inventory()->scopedState($grant);
     $this->assertFalse($rolled_back->killed);
@@ -322,7 +321,7 @@ final class GrantParticipationTest extends KernelTestBase {
     $this->setSetting('file_gate.transactional_grant_fields', [self::FIELD => self::GRANT_CLASS]);
     $root = $this->container->get('database')->startTransaction();
     $this->inventory()->protectField(self::FIELD);
-    unset($root);
+    $root->commitOrRelease();
     $unrelated = $this->assertRawBypassControls($file);
     $this->assertSame(200, $this->rawDownload($file)->getStatusCode());
 
@@ -383,7 +382,7 @@ final class GrantParticipationTest extends KernelTestBase {
     $this->assertTrue($repeat->killed);
     $this->assertTrue($repeat->coordinatedKill);
     $this->assertGreaterThanOrEqual($state->killExpiresAt, $repeat->killExpiresAt);
-    unset($root);
+    $root->commitOrRelease();
   }
 
   /**
@@ -416,7 +415,7 @@ final class GrantParticipationTest extends KernelTestBase {
     $database = $this->container->get('database');
     $root = $database->startTransaction();
     $this->inventory()->protectField(self::FIELD);
-    unset($root);
+    $root->commitOrRelease();
 
     $this->setSetting('file_gate.transactional_grant_fields', []);
     $this->assertSame(422, $this->mint($file)->getStatusCode());
