@@ -221,6 +221,7 @@ final class GrantParticipation {
       if ($verify !== NULL && !$verify()) {
         throw new GrantParticipationException('The native operation did not survive participation.');
       }
+      $boundary->commitOrRelease();
       unset($boundary);
       if (!$nested && !$this->nativeCommitSucceeded($manager, $client)) {
         throw new GrantParticipationException('The native grant commit could not be verified.');
