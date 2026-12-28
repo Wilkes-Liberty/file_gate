@@ -6,6 +6,10 @@ All notable changes to **File Gate** are documented here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+
+- Complete grant transactions explicitly on Drupal 11.5, including nested savepoints.
+
 ## [1.17.2] - 2026-12-23
 
 ### Security
