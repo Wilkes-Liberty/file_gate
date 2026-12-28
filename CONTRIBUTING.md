@@ -15,7 +15,7 @@ mirrored to drupal.org.
 - Follow the [Drupal coding standards](https://www.drupal.org/docs/develop/standards).
   Code must pass `phpcs` with this repository's `phpcs.xml.dist` (Drupal and
   DrupalPractice on `php,module,inc,install,test,profile,theme,yml` — not JS).
-  From the module root, same as the GitHub phpcs job:
+  Run PHPCS from the module root.
 
   ```bash
   phpcs -p .
@@ -57,3 +57,13 @@ Update `README.md`, a unique `changelog.d/` fragment, and the docs in
 
 Follow [the changelog workflow](.github/CHANGELOG.md) for independent PR notes
 and lossless release compilation. Existing opt-in entry policy is unchanged.
+
+## Verification across hosts
+
+I use [Drupal.org CI](https://git.drupalcode.org/project/file_gate/-/pipelines)
+for the shared Drupal checks. GitHub adds MCP test counts, optional authentication dependencies and the supported-core matrix.
+
+Compare the full commit IDs before using a result from another host.
+Record any pending or failed checks in the review. After an approved
+merge, mirror the reviewed branch without force and verify that revision
+on Drupal.org before packaging. Review skipped and allowed failures separately.
