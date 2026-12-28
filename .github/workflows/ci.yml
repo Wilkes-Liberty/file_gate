@@ -1,9 +1,5 @@
 name: CI
 
-# Test and lint CI for the GitHub mirror. The authoritative test matrix runs on
-# drupal.org GitLab CI (.gitlab-ci.yml); this keeps the GitHub mirror honest too.
-# Self-contained: it does not call the org reusable workflows.
-#
 on:
   push:
     branches: ['1.x']
@@ -12,33 +8,9 @@ on:
 permissions:
   contents: read
 
+# Drupal.org runs the standard module suite. GitHub adds
+# MCP test counts, optional authentication dependencies and the supported-core matrix.
 jobs:
-  phpcs:
-    name: Coding standards (Drupal + DrupalPractice)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out
-        uses: actions/checkout@v4
-
-      - name: Set up PHP
-        uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          tools: composer:v2, cs2pr
-          coverage: none
-
-      - name: Install Coder
-        run: |
-          composer global config --no-plugins allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
-          composer global require drupal/coder:^8.3.24 --no-interaction
-          echo "$(composer global config home)/vendor/bin" >> "$GITHUB_PATH"
-
-      - name: Show installed standards
-        run: phpcs -i
-
-      - name: Run PHPCS
-        run: phpcs -p .
-
   phpunit:
     name: PHPUnit (Drupal ${{ matrix.drupal }}, PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
@@ -94,16 +66,6 @@ jobs:
             'drupal/mcp_sentinel:^2.22' \
             'drupal/tool:^1.0.0-beta8' \
             --no-interaction --with-all-dependencies
-
-      - name: Run the File Gate suite
-        env:
-          SIMPLETEST_DB: 'sqlite://localhost/:memory:'
-          SYMFONY_DEPRECATIONS_HELPER: disabled
-        run: |
-          cd drupal
-          php vendor/bin/phpunit -c web/core/phpunit.xml.dist \
-            web/modules/contrib/file_gate/tests \
-            web/modules/contrib/file_gate/modules
 
       # The MCP tests skip themselves when Tool API and MCP Sentinel are
       # absent, so a green run alone does not prove they ran.
