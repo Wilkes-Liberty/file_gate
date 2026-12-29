@@ -47,18 +47,19 @@ abstract class FileGateToolBase extends McpGovernedToolBase {
   protected const MAX_RESULT_BYTES = 131072;
 
   /**
-   * Sentinel's response-size resolver, when the installed version has one.
+   * Sentinel's response-size resolver.
+   *
+   * Required. MCP Sentinel has registered it since 2.22.0, the floor here, and
+   * without it the profile's cap is unknown.
    */
-  protected ?McpExfiltrationGuard $exfiltrationGuard = NULL;
+  protected McpExfiltrationGuard $exfiltrationGuard;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
-    $instance->exfiltrationGuard = $container->has('mcp_sentinel.exfiltration_guard')
-      ? $container->get('mcp_sentinel.exfiltration_guard')
-      : NULL;
+    $instance->exfiltrationGuard = $container->get('mcp_sentinel.exfiltration_guard');
     return $instance;
   }
 
@@ -141,9 +142,7 @@ abstract class FileGateToolBase extends McpGovernedToolBase {
    * The smaller of this module's ceiling and the profile's response-size cap.
    */
   protected function resultLimit(McpPolicyProfileInterface $profile): int {
-    $cap = $this->exfiltrationGuard === NULL
-      ? 0
-      : (int) $this->exfiltrationGuard->effectiveResponseSizeCap($profile);
+    $cap = $this->exfiltrationGuard->effectiveResponseSizeCap($profile);
     return $cap > 0 ? min(static::MAX_RESULT_BYTES, $cap) : static::MAX_RESULT_BYTES;
   }
 

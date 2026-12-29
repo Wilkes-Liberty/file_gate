@@ -416,9 +416,9 @@ resolvable file URL — the bytes are delivered only through the gated endpoint.
 
 `file_gate_mcp` exposes [Tool API](https://www.drupal.org/project/tool) plugins
 so an operator or a governed agent can ask about the gate over MCP. It depends
-on Tool API and [MCP Sentinel](https://www.drupal.org/project/mcp_sentinel).
-The base module depends on neither. The submodule declares Drupal `^11.4` only.
-Tool API declares `^10.5 || ^11`, so the submodule stays off Drupal 12.
+on Tool API and [MCP Sentinel](https://www.drupal.org/project/mcp_sentinel)
+2.22 or later, including 3.x. The base module depends on neither. The submodule
+declares Drupal `^11.4` only. Tool API declares `^10.5 || ^11`, so the submodule stays off Drupal 12.
 
 | Tool | Operation | Returns |
 | --- | --- | --- |
@@ -438,6 +438,8 @@ trusted front end has to mint a grant.
   permissions.
 - MCP Sentinel's gates apply first: permission, source readiness, scope, IP
   policy and rate limit. A tool is listed only for an account that can run it.
+- MCP Sentinel 3 also refuses a call without a verified caller. The access token
+  must name an issuer, subject, client and tenant.
 - No tool returns secret material, a file path, a URL, a grant token or a gate
   method's settings. Secrets appear by id only. A grant id identifies a grant
   for revocation; it cannot be redeemed.

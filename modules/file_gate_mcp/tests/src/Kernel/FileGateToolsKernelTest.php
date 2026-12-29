@@ -9,6 +9,7 @@ use Drupal\Core\Session\AnonymousUserSession;
 use Drupal\Core\StreamWrapper\PrivateStream;
 use Drupal\Core\StreamWrapper\StreamWrapperInterface;
 use Drupal\KernelTests\KernelTestBase;
+use Drupal\Tests\file_gate_mcp\Traits\McpPrincipalTestTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\entity_test\Entity\EntityTest;
 use Drupal\field\Entity\FieldConfig;
@@ -28,6 +29,7 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 #[RunTestsInSeparateProcesses]
 final class FileGateToolsKernelTest extends KernelTestBase {
 
+  use McpPrincipalTestTrait;
   use UserCreationTrait;
 
   private const SECRET_ID = 's_public';
@@ -89,6 +91,7 @@ final class FileGateToolsKernelTest extends KernelTestBase {
       ->save();
     $this->config('mcp_sentinel.settings')->set('governed_role_fallback', TRUE)->save();
     $this->setUpCurrentUser(['roles' => ['mcp_api']]);
+    $this->setUpMcpPrincipal();
   }
 
   /**
@@ -113,6 +116,33 @@ final class FileGateToolsKernelTest extends KernelTestBase {
       self::assertFalse($denied->getResultStatus(), $id);
       self::assertEmpty($denied->getResult()->getContextValues(), $id);
     }
+  }
+
+  /**
+   * MCP Sentinel 3 refuses a tool when the caller is not verified.
+   *
+   * The account, permissions and inputs are ones the other tests succeed
+   * with. Only the principal is missing.
+   */
+  public function testUnverifiedPrincipalIsRefused(): void {
+    if (!$this->sentinelRequiresPrincipal()) {
+      $this->markTestSkipped('MCP Sentinel 2 does not require a principal.');
+    }
+    Role::load('mcp_api')->grantPermission('revoke file gate grants via mcp')->save();
+    $jti = 'ffffffffffffffffffffffff';
+    $this->recordGrant($jti, self::FIELD);
+    $this->dropMcpPrincipal();
+    $tools = ['file_gate_grant_revoke' => $this->revokeTool(self::FIELD, $jti)];
+    foreach (self::READ_TOOLS as $id) {
+      $tools[$id] = $this->tool($id);
+    }
+    foreach ($tools as $id => $tool) {
+      self::assertTrue($tool->access(), $id);
+      $tool->execute();
+      self::assertFalse($tool->getResultStatus(), $id);
+      self::assertEmpty($tool->getResult()->getContextValues(), $id);
+    }
+    self::assertNotNull($this->container->get('file_gate.grant_inventory')->meta($jti));
   }
 
   /**

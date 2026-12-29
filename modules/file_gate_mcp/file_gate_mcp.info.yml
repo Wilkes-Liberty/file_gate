@@ -10,5 +10,5 @@ core_version_requirement: ^11.4
 php: 8.3
 dependencies:
   - file_gate:file_gate
-  - mcp_sentinel:mcp_sentinel (>=2.22.0)
+  - mcp_sentinel:mcp_sentinel (>=2.22.0, <4.0.0)
   - tool:tool (>=1.0.0-beta8)
