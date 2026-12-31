@@ -112,7 +112,6 @@ final class EnrolledGrantStorageTest extends KernelTestBase {
     ]);
     $this->participant = $this->container->get('file_gate.grant_participant');
     $this->container->get('module_handler')->loadInclude('file_gate', 'install');
-    $this->container->get('module_handler')->loadInclude('file_gate', 'module');
   }
 
   /**
