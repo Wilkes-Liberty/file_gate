@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Drupal\Tests\file_gate\Stub;
 
+use Drupal\Component\Gettext\PoItem;
 use Drupal\Core\StringTranslation\PluralTranslatableMarkup;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\StringTranslation\TranslationInterface;
@@ -50,6 +51,22 @@ final class PrefixTranslation implements TranslationInterface {
    */
   public function formatPlural($count, $singular, $plural, array $args = [], array $options = []) {
     return new PluralTranslatableMarkup($count, $singular, $plural, $args, $options, $this);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function selectPluralForm(int|float $count, string $string, ?string $langcode = NULL): string {
+    if ($this->override !== NULL) {
+      return $this->override;
+    }
+    // Drupal 11.5 added this to TranslationInterface. 11.4 still constructs
+    // this stub; the extra method is unused there.
+    $forms = explode(PoItem::DELIMITER, $string);
+    if ($count == 1 || count($forms) === 1) {
+      return $this->prefix . $forms[0];
+    }
+    return $this->prefix . ($forms[1] ?? $forms[0]);
   }
 
 }
