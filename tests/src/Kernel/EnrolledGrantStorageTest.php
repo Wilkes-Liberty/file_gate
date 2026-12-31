@@ -155,7 +155,7 @@ final class EnrolledGrantStorageTest extends KernelTestBase {
     $killed = $this->participant->seen;
     $this->assertSame(204, $this->revoke($killed->jti)->getStatusCode());
 
-    file_gate_cron();
+    $this->runCron();
     $this->assertSame(1, $this->rows(EnrolledGrantStore::GRANT_TABLE));
     $this->assertSame(2, $this->rows(EnrolledGrantStore::USE_TABLE));
     $this->assertSame(1, $this->rows(EnrolledGrantStore::KILL_TABLE));
@@ -165,14 +165,14 @@ final class EnrolledGrantStorageTest extends KernelTestBase {
     AdvanceableTime::$offset = self::TTL + 1;
     $this->assertDownloadDenied($live);
     $this->assertSame([], $this->inventory()->scopedGrants(self::FIELD));
-    file_gate_cron();
+    $this->runCron();
     $this->assertSame(0, $this->rows(EnrolledGrantStore::GRANT_TABLE));
     $this->assertNull($this->store()->counter($live_grant->jti));
     $this->assertSame(1, $this->rows(EnrolledGrantStore::USE_TABLE));
     $this->assertTrue($this->inventory()->scopedState($killed)->killed);
 
     AdvanceableTime::$offset = self::TTL + GrantInventory::DEFAULT_KILL_TTL + 1;
-    file_gate_cron();
+    $this->runCron();
     $this->assertSame(0, $this->rows(EnrolledGrantStore::USE_TABLE));
     $this->assertSame(0, $this->rows(EnrolledGrantStore::KILL_TABLE));
     // Markers never expire.
@@ -428,6 +428,13 @@ final class EnrolledGrantStorageTest extends KernelTestBase {
     /** @var \Drupal\Core\KeyValueStore\KeyValueStoreExpirableInterface $store */
     $store = $this->container->get('keyvalue.expirable')->get($collection);
     return $store;
+  }
+
+  /**
+   * Runs this module's cron hook through the module handler.
+   */
+  private function runCron(): void {
+    $this->container->get('module_handler')->invoke('file_gate', 'cron');
   }
 
   /**

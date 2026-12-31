@@ -140,10 +140,15 @@ final class FileGateTest extends KernelTestBase {
 
   /**
    * The deny hook returns -1 for a gated file requested anonymously.
+   *
+   * Discovery is load-bearing: if #[Hook('file_download')] is missing, this
+   * fails instead of leaving /system/files open.
    */
   public function testHookDeniesGatedFileForAnonymous(): void {
     $file = $this->createReferencedFile('field_gated', 'gated.pdf');
-    $this->assertSame(-1, file_gate_file_download($file->getFileUri()));
+    $module_handler = $this->container->get('module_handler');
+    $this->assertTrue($module_handler->hasImplementations('file_download', 'file_gate'));
+    $this->assertSame(-1, $module_handler->invoke('file_gate', 'file_download', [$file->getFileUri()]));
   }
 
   /**
@@ -152,7 +157,7 @@ final class FileGateTest extends KernelTestBase {
   public function testHookAllowsBypassPermission(): void {
     $file = $this->createReferencedFile('field_gated', 'gated.pdf');
     $this->container->get('current_user')->setAccount($this->createUser(['bypass file gate']));
-    $this->assertNull(file_gate_file_download($file->getFileUri()));
+    $this->assertNull($this->container->get('module_handler')->invoke('file_gate', 'file_download', [$file->getFileUri()]));
   }
 
   /**
@@ -160,7 +165,7 @@ final class FileGateTest extends KernelTestBase {
    */
   public function testHookIgnoresUngatedPrivateFile(): void {
     $file = $this->createReferencedFile('field_ungated', 'ungated.pdf');
-    $this->assertNull(file_gate_file_download($file->getFileUri()));
+    $this->assertNull($this->container->get('module_handler')->invoke('file_gate', 'file_download', [$file->getFileUri()]));
   }
 
   /**
