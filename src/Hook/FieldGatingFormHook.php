@@ -137,11 +137,14 @@ final class FieldGatingFormHook {
     // gated flag next to the newly chosen scheme, so ungating a field and
     // moving it to public in one submit would be refused by the save guard.
     if (isset($form['field_storage']['subform'])) {
-      $form['field_storage']['subform']['#entity_builders'][] = [self::class, 'fieldStorageEntityBuilder'];
+      // String Class::method so CallableResolver can instantiate this hook
+      // class. [ClassName, method] arrays are only native-callable when the
+      // method is static, which these are not.
+      $form['field_storage']['subform']['#entity_builders'][] = self::class . '::fieldStorageEntityBuilder';
     }
 
-    $form['#validate'][] = [self::class, 'validate'];
-    $form['actions']['submit']['#submit'][] = [self::class, 'submit'];
+    $form['#validate'][] = self::class . '::validate';
+    $form['actions']['submit']['#submit'][] = self::class . '::submit';
   }
 
   /**
