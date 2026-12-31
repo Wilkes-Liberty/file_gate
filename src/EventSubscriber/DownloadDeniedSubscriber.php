@@ -4,6 +4,10 @@ declare(strict_types=1);
 
 namespace Drupal\file_gate\EventSubscriber;
 
+use Drupal\Component\Utility\Html;
+use Drupal\Core\Language\LanguageInterface;
+use Drupal\Core\Language\LanguageManagerInterface;
+use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ExceptionEvent;
@@ -15,14 +19,27 @@ use Symfony\Component\HttpKernel\KernelEvents;
  *
  * Avoids admin-theme chrome on an expired or spent link. Stays a 403 and
  * discloses no grant state: expired, spent, and tampered stay
- * indistinguishable.
+ * indistinguishable. Copy is translated for the current interface language;
+ * the page itself is still a plain Response, not a themed render array.
  */
 final class DownloadDeniedSubscriber implements EventSubscriberInterface {
+
+  use StringTranslationTrait;
 
   /**
    * The download route this subscriber is scoped to.
    */
   private const ROUTE = 'file_gate.download';
+
+  /**
+   * Constructs the subscriber.
+   *
+   * @param \Drupal\Core\Language\LanguageManagerInterface $languageManager
+   *   The language manager (interface language for html lang and t()).
+   */
+  public function __construct(
+    private readonly LanguageManagerInterface $languageManager,
+  ) {}
 
   /**
    * {@inheritdoc}
@@ -48,11 +65,16 @@ final class DownloadDeniedSubscriber implements EventSubscriberInterface {
       return;
     }
 
-    $title = 'This download link is no longer valid';
-    $body = 'The link may have expired or already been used. Request a new link and try again.';
+    $langcode = $this->languageManager
+      ->getCurrentLanguage(LanguageInterface::TYPE_INTERFACE)
+      ->getId();
+    $options = ['langcode' => $langcode];
+    $lang = Html::escape($langcode);
+    $title = Html::escape((string) $this->t('This download link is no longer valid', [], $options));
+    $body = Html::escape((string) $this->t('The link may have expired or already been used. Request a new link and try again.', [], $options));
     $html = <<<HTML
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{$lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">

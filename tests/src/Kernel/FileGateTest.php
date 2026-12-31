@@ -222,9 +222,11 @@ final class FileGateTest extends KernelTestBase {
     $this->assertStringContainsString('text/html', (string) $response->headers->get('Content-Type'));
     $content = (string) $response->getContent();
     $this->assertStringContainsString('no longer valid', $content);
+    $this->assertStringContainsString('lang="en"', $content);
     // The subscriber's page is self-contained — none of Drupal's themed
     // access-denied chrome, and no disclosure of why the grant failed.
     $this->assertStringNotContainsString('not authorized to access this page', $content);
+    $this->assertStringNotContainsString('misc/drupal.js', $content);
     $this->assertStringContainsString('no-store', (string) $response->headers->get('Cache-Control'));
   }
 

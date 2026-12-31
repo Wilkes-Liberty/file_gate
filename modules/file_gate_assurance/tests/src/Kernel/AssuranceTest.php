@@ -8,6 +8,8 @@ use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\KeyValueStore\DatabaseStorageExpirable;
+use Drupal\Core\Language\Language;
+use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Lock\DatabaseLockBackend;
 use Drupal\Core\Logger\RfcLoggerTrait;
 use Drupal\Core\Logger\RfcLogLevel;
@@ -16,6 +18,7 @@ use Drupal\Core\StreamWrapper\PrivateStream;
 use Drupal\Core\StreamWrapper\StreamWrapperInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\file_gate\Kernel\TestGrantParticipant;
+use Drupal\Tests\file_gate\Stub\PrefixTranslation;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\entity_test\Entity\EntityTest;
 use Drupal\field\Entity\FieldConfig;
@@ -1229,12 +1232,75 @@ final class AssuranceTest extends KernelTestBase {
     $this->assertStringContainsString('const JWS_RE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;', $html);
     $this->assertStringContainsString('if (t && !JWS_RE.test(t))', $html);
     $this->assertStringContainsString('The provided access token is not a valid compact JWS (expected xxxxx.yyyyy.zzzzz). Sign in again, or clear the stored token (window.fileGateAccessToken or sessionStorage.file_gate_access_token) and retry.', $html);
+    $this->assertStringContainsString('showError(msg.invalidAccessToken)', $html);
     // The DPoP proof goes through the same gate.
     $this->assertStringContainsString('!JWS_RE.test(window.fileGateDpopProof)', $html);
     $this->assertStringContainsString('The provided DPoP proof is not a valid compact JWS', $html);
+    $this->assertStringContainsString('showError(msg.invalidDpop)', $html);
     // Raw exception detail goes to the console, not the page.
     $this->assertStringContainsString('Step-up failed — see the browser console for details.', $html);
+    $this->assertStringContainsString('showError(msg.failedSeeConsole)', $html);
     $this->assertStringNotContainsString('e && e.message ? e.message : String(e)', $html);
+    $this->assertStringContainsString('lang="en"', $html);
+    $this->assertStringNotContainsString('misc/drupal.js', $html);
+  }
+
+  /**
+   * The step-up page translates visitor copy and sets html lang.
+   *
+   * JSON error bodies on the same controller stay English.
+   */
+  public function testStepUpPageFollowsInterfaceLanguage(): void {
+    $file = $this->createFile('stepup-i18n.pdf');
+    $query = $this->mintViaController($file);
+    $request = Request::create('/api/file-gate/assurance/step-up', 'GET', $query);
+
+    $language = new Language(['id' => 'fr']);
+    $manager = $this->createMock(LanguageManagerInterface::class);
+    $manager->method('getCurrentLanguage')->willReturn($language);
+    $this->container->set('language_manager', $manager);
+    $controller = BridgeController::create($this->container);
+    $controller->setStringTranslation(new PrefixTranslation());
+
+    $html = (string) $controller->stepUpPage($request)->getContent();
+    $this->assertStringContainsString('lang="fr"', $html);
+    $this->assertStringContainsString('<h1>XX:Confirm hardware-backed access</h1>', $html);
+    $this->assertStringContainsString('XX:Preparing…', $html);
+    $this->assertStringContainsString('XX:This browser does not support WebAuthn.', $html);
+    $this->assertStringContainsString('XX:Step-up failed — see the browser console for details.', $html);
+    $this->assertStringNotContainsString('misc/drupal.js', $html);
+    $this->assertStringNotContainsString('drupalSettings', $html);
+  }
+
+  /**
+   * Translator-supplied markup is escaped in the themeless HTML shell.
+   */
+  public function testStepUpPageEscapesTranslatedCopy(): void {
+    $file = $this->createFile('stepup-escape.pdf');
+    $query = $this->mintViaController($file);
+    $request = Request::create('/api/file-gate/assurance/step-up', 'GET', $query);
+
+    $controller = BridgeController::create($this->container);
+    $controller->setStringTranslation(new PrefixTranslation('XX:', '<img src=x onerror=alert(1)>'));
+    $html = (string) $controller->stepUpPage($request)->getContent();
+
+    $this->assertStringNotContainsString('<img src=x onerror=alert(1)>', $html);
+    $this->assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $html);
+  }
+
+  /**
+   * Bridge JSON errors are not translated.
+   */
+  public function testBridgeJsonErrorsStayEnglish(): void {
+    $controller = BridgeController::create($this->container);
+    $controller->setStringTranslation(new PrefixTranslation());
+    $request = Request::create('/api/file-gate/assurance/bridge', 'POST');
+    $response = $controller->establish($request);
+    $this->assertSame(400, $response->getStatusCode());
+    $data = json_decode((string) $response->getContent(), TRUE);
+    $this->assertIsArray($data);
+    $this->assertSame('Missing file parameter.', $data['error']);
+    $this->assertStringNotContainsString('XX:', (string) $response->getContent());
   }
 
   /**
