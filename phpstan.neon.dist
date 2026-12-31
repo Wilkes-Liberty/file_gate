@@ -52,5 +52,6 @@ parameters:
     -
       identifier: function.unusedParameter
       paths:
-        - file_gate.module
-        - tests/modules/file_gate_test_field_access/file_gate_test_field_access.module
+        - src/Hook/HelpHook.php
+        - src/Hook/FieldGatingFormHook.php
+        - tests/modules/file_gate_test_field_access/src/Hook/EntityFieldAccess.php

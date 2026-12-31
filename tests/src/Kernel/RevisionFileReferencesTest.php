@@ -78,7 +78,7 @@ final class RevisionFileReferencesTest extends KernelTestBase {
     );
     $this->assertTrue($resolver->isGated($file));
     $this->container->set('file_gate.resolver', $resolver);
-    $this->assertSame(-1, file_gate_file_download($file->getFileUri()));
+    $this->assertSame(-1, $this->container->get('module_handler')->invoke('file_gate', 'file_download', [$file->getFileUri()]));
   }
 
 }

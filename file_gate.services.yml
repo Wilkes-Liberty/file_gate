@@ -12,12 +12,6 @@ services:
     arguments: ['@datetime.time']
     public: false
 
-  Drupal\file_gate\Hook\GatedFieldSchemeGuard:
-    arguments: ['@file_gate.audit']
-
-  Drupal\file_gate\Hook\FileGateRequirements:
-    arguments: ['@entity_type.manager', '@file_gate.secret_registry']
-
   file_gate.download_denied_subscriber:
     class: Drupal\file_gate\EventSubscriber\DownloadDeniedSubscriber
     arguments: ['@language_manager']

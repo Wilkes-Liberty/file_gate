@@ -6,6 +6,7 @@ namespace Drupal\Tests\file_gate\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\file_gate\Hook\FieldGatingFormHook;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
@@ -13,7 +14,8 @@ use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
  * Tests the field-gating persistence helper behind the field settings form.
  *
  * The form wiring (hook_form_FORM_ID_alter, validation, submit) is thin glue
- * around _file_gate_apply_field_gating(); this exercises that logic directly.
+ * around FieldGatingFormHook::applyFieldGating(); this exercises that logic
+ * directly.
  */
 #[Group('file_gate')]
 #[RunTestsInSeparateProcesses]
@@ -45,7 +47,7 @@ final class FieldGatingFormTest extends KernelTestBase {
     ]);
     $storage->save();
 
-    $this->assertTrue(_file_gate_apply_field_gating($storage, TRUE, 'token'));
+    $this->assertTrue($this->gatingForm()->applyFieldGating($storage, TRUE, 'token'));
     $this->assertSame('private', $storage->getSetting('uri_scheme'));
     $this->assertTrue($storage->getThirdPartySetting('file_gate', 'gated', FALSE));
     $this->assertSame('token', $storage->getThirdPartySetting('file_gate', 'method'));
@@ -65,7 +67,7 @@ final class FieldGatingFormTest extends KernelTestBase {
       ->setThirdPartySetting('file_gate', 'method', 'token');
     $storage->save();
 
-    $this->assertTrue(_file_gate_apply_field_gating($storage, FALSE, 'signed_url'));
+    $this->assertTrue($this->gatingForm()->applyFieldGating($storage, FALSE, 'signed_url'));
     $this->assertFalse($storage->getThirdPartySetting('file_gate', 'gated', FALSE));
     $this->assertNull($storage->getThirdPartySetting('file_gate', 'method'));
     $this->assertSame('private', $storage->getSetting('uri_scheme'));
@@ -85,7 +87,17 @@ final class FieldGatingFormTest extends KernelTestBase {
       ->setThirdPartySetting('file_gate', 'method', 'token');
     $storage->save();
 
-    $this->assertFalse(_file_gate_apply_field_gating($storage, TRUE, 'token'));
+    $this->assertFalse($this->gatingForm()->applyFieldGating($storage, TRUE, 'token'));
+  }
+
+  /**
+   * The field-gating form hook class.
+   *
+   * @return \Drupal\file_gate\Hook\FieldGatingFormHook
+   *   The auto-registered hook class.
+   */
+  private function gatingForm(): FieldGatingFormHook {
+    return $this->container->get(FieldGatingFormHook::class);
   }
 
 }
