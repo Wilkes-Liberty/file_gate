@@ -20,6 +20,7 @@ services:
 
   file_gate.download_denied_subscriber:
     class: Drupal\file_gate\EventSubscriber\DownloadDeniedSubscriber
+    arguments: ['@language_manager']
     tags:
       - { name: event_subscriber }
 

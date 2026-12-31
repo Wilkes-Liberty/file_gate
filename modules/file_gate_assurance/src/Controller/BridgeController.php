@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace Drupal\file_gate_assurance\Controller;
 
+use Drupal\Component\Utility\Html;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Entity\EntityRepositoryInterface;
+use Drupal\Core\Language\LanguageInterface;
+use Drupal\Core\Language\LanguageManagerInterface;
+use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\Url;
 use Drupal\file\FileInterface;
 use Drupal\file_gate\FileGateResolver;
@@ -36,11 +40,14 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class BridgeController implements ContainerInjectionInterface {
 
+  use StringTranslationTrait;
+
   /**
    * Constructs the controller.
    */
   public function __construct(
     private readonly EntityRepositoryInterface $entityRepository,
+    private readonly LanguageManagerInterface $languageManager,
     private readonly FileGateResolver $resolver,
     private readonly GateMethodManager $gateMethodManager,
     private readonly SessionBridge $bridge,
@@ -56,6 +63,7 @@ final class BridgeController implements ContainerInjectionInterface {
   public static function create(ContainerInterface $container): static {
     return new static(
       $container->get('entity.repository'),
+      $container->get('language_manager'),
       $container->get('file_gate.resolver'),
       $container->get('plugin.manager.file_gate.gate_method'),
       $container->get('file_gate_assurance.session_bridge'),
@@ -158,6 +166,9 @@ final class BridgeController implements ContainerInjectionInterface {
 
   /**
    * Minimal HTML step-up page for plain-link browser navigation.
+   *
+   * Themeless on purpose: translated copy is rendered here rather than
+   * through a theme or Drupal.t(), which would need Drupal JS.
    */
   public function stepUpPage(Request $request): Response {
     $uuid = (string) $request->query->get('f', '');
@@ -195,13 +206,30 @@ final class BridgeController implements ContainerInjectionInterface {
     $assert_opt_js = json_encode($assert_options, JSON_THROW_ON_ERROR);
     $assert_js = json_encode($assert_path, JSON_THROW_ON_ERROR);
 
+    // Translated in PHP: this page is themeless and does not load Drupal JS,
+    // so Drupal.t() (used by the themed enrollment library) is not available.
+    $langcode = $this->languageManager
+      ->getCurrentLanguage(LanguageInterface::TYPE_INTERFACE)
+      ->getId();
+    $copy = $this->stepUpCopy($langcode);
+    $lang = Html::escape($langcode);
+    $title = Html::escape($copy['title']);
+    $heading = Html::escape($copy['heading']);
+    $blurb = Html::escape($copy['blurb']);
+    $preparing = Html::escape($copy['preparing']);
+    $retry = Html::escape($copy['retry']);
+    // JSON_HEX_TAG keeps a translated '</script>' from breaking out of the
+    // inline script. JSON_UNESCAPED_UNICODE keeps source strings (em dash)
+    // readable in the page and in tests.
+    $copy_js = json_encode($copy, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP);
+
     $html = <<<HTML
 <!DOCTYPE html>
-<html lang="en">
+<html lang="{$lang}">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
-  <title>File Gate — step up</title>
+  <title>{$title}</title>
   <style>
     body{font-family:system-ui,sans-serif;max-width:36rem;margin:3rem auto;padding:0 1rem;line-height:1.5;color:#111}
     code{background:#f4f4f5;padding:.1rem .3rem;border-radius:3px}
@@ -211,11 +239,11 @@ final class BridgeController implements ContainerInjectionInterface {
   </style>
 </head>
 <body>
-  <h1>Confirm hardware-backed access</h1>
-  <p id="blurb">This download requires phishing-resistant authentication. Completing step-up sets a short-lived cookie so the same link opens as a normal download.</p>
-  <p id="status">Preparing…</p>
+  <h1>{$heading}</h1>
+  <p id="blurb">{$blurb}</p>
+  <p id="status">{$preparing}</p>
   <p id="error" class="err" hidden></p>
-  <p><button type="button" id="retry" hidden>Retry</button></p>
+  <p><button type="button" id="retry" hidden>{$retry}</button></p>
   <script>
 (function () {
   const JWS_RE = /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
@@ -225,15 +253,16 @@ final class BridgeController implements ContainerInjectionInterface {
   const mode = {$mode_js};
   const assertOptionsPath = {$assert_opt_js};
   const assertPath = {$assert_js};
+  const msg = {$copy_js};
   const status = document.getElementById('status');
   const err = document.getElementById('error');
   const retry = document.getElementById('retry');
   const blurb = document.getElementById('blurb');
 
-  function showError(msg) {
+  function showError(text) {
     err.hidden = false;
-    err.textContent = msg;
-    status.textContent = 'Step-up failed.';
+    err.textContent = text;
+    status.textContent = msg.stepUpFailed;
     retry.hidden = false;
   }
 
@@ -275,11 +304,11 @@ final class BridgeController implements ContainerInjectionInterface {
   }
 
   async function runOidc() {
-    status.textContent = 'Checking signed-in session…';
+    status.textContent = msg.checkingSession;
     let res = await trySessionBridge();
     let data = await res.json().catch(function () { return {}; });
     if (res.ok) {
-      status.textContent = 'Opening download…';
+      status.textContent = msg.openingDownload;
       status.className = 'ok';
       location.replace(data.path || downloadPath);
       return;
@@ -290,27 +319,27 @@ final class BridgeController implements ContainerInjectionInterface {
     // the Authorization header is built. Fail early with a useful message.
     if (t && !JWS_RE.test(t)) {
       console.error('file_gate: the stored access token is not compact-JWS shaped (expected three dot-separated base64url segments); refusing to build the Authorization header.');
-      showError('The provided access token is not a valid compact JWS (expected xxxxx.yyyyy.zzzzz). Sign in again, or clear the stored token (window.fileGateAccessToken or sessionStorage.file_gate_access_token) and retry.');
+      showError(msg.invalidAccessToken);
       return;
     }
     if (!t) {
       if (loginUrl) {
-        status.textContent = 'Redirecting to sign in…';
+        status.textContent = msg.redirecting;
         const ret = location.href;
         // loginUrl may already include acr_values (field-built authorize URL).
         location.href = loginUrl + (loginUrl.indexOf('?') >= 0 ? '&' : '?') + 'return_to=' + encodeURIComponent(ret);
         return;
       }
-      showError('No access token and no SSO session. After IdP login, set sessionStorage.file_gate_access_token or window.fileGateAccessToken, then retry. See docs/assurance-redeem.md.');
+      showError(msg.noAccessToken);
       return;
     }
-    status.textContent = 'Verifying assurance…';
+    status.textContent = msg.verifyingAssurance;
     const headers = { 'Authorization': 'Bearer ' + t, 'Accept': 'application/json' };
     if (typeof window.fileGateDpopProof === 'string' && window.fileGateDpopProof) {
       // DPoP proofs are compact JWS too — apply the same shape gate.
       if (!JWS_RE.test(window.fileGateDpopProof)) {
         console.error('file_gate: window.fileGateDpopProof is not compact-JWS shaped (expected three dot-separated base64url segments); refusing to build the DPoP headers.');
-        showError('The provided DPoP proof is not a valid compact JWS (expected xxxxx.yyyyy.zzzzz). Set window.fileGateDpopProof to a freshly signed proof and retry.');
+        showError(msg.invalidDpop);
         return;
       }
       headers['Authorization'] = 'DPoP ' + t;
@@ -322,18 +351,18 @@ final class BridgeController implements ContainerInjectionInterface {
       showError(data.error || ('HTTP ' + res.status));
       return;
     }
-    status.textContent = 'Opening download…';
+    status.textContent = msg.openingDownload;
     status.className = 'ok';
     location.replace(data.path || downloadPath);
   }
 
   async function runWebauthn() {
     if (!window.PublicKeyCredential) {
-      showError('This browser does not support WebAuthn.');
+      showError(msg.noWebauthn);
       return;
     }
-    blurb.textContent = 'Use your security key or platform authenticator. Completing the check sets a short-lived cookie so this link downloads normally.';
-    status.textContent = 'Requesting challenge…';
+    blurb.textContent = msg.blurbWebauthn;
+    status.textContent = msg.requestingChallenge;
     const optRes = await fetch(assertOptionsPath, { method: 'POST', credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
     const optBody = await optRes.json().catch(function () { return {}; });
     if (!optRes.ok) {
@@ -348,10 +377,10 @@ final class BridgeController implements ContainerInjectionInterface {
         return c;
       });
     }
-    status.textContent = 'Touch your authenticator…';
+    status.textContent = msg.touchAuthenticator;
     const cred = await navigator.credentials.get({ publicKey: options });
     if (!cred) {
-      showError('No credential returned.');
+      showError(msg.noCredential);
       return;
     }
     const payload = {
@@ -368,7 +397,7 @@ final class BridgeController implements ContainerInjectionInterface {
         }
       }
     };
-    status.textContent = 'Verifying…';
+    status.textContent = msg.verifying;
     const res = await fetch(assertPath, {
       method: 'POST',
       credentials: 'same-origin',
@@ -380,7 +409,7 @@ final class BridgeController implements ContainerInjectionInterface {
       showError(data.error || ('HTTP ' + res.status));
       return;
     }
-    status.textContent = 'Opening download…';
+    status.textContent = msg.openingDownload;
     status.className = 'ok';
     location.replace(data.path || downloadPath);
   }
@@ -395,7 +424,7 @@ final class BridgeController implements ContainerInjectionInterface {
     } catch (e) {
       // Raw exception detail belongs in the console, not the page.
       console.error(e);
-      showError('Step-up failed — see the browser console for details.');
+      showError(msg.failedSeeConsole);
     }
   }
 
@@ -421,6 +450,41 @@ HTML;
       $response->setStatusCode(Response::HTTP_BAD_REQUEST);
     }
     return $response;
+  }
+
+  /**
+   * Visitor-facing copy for the themeless step-up page, already translated.
+   *
+   * @param string $langcode
+   *   Interface language id.
+   *
+   * @return array<string, string>
+   *   Keys consumed by the HTML shell and the inline script.
+   */
+  private function stepUpCopy(string $langcode): array {
+    $options = ['langcode' => $langcode];
+    return [
+      'title' => (string) $this->t('File Gate — step up', [], $options),
+      'heading' => (string) $this->t('Confirm hardware-backed access', [], $options),
+      'blurb' => (string) $this->t('This download requires phishing-resistant authentication. Completing step-up sets a short-lived cookie so the same link opens as a normal download.', [], $options),
+      'blurbWebauthn' => (string) $this->t('Use your security key or platform authenticator. Completing the check sets a short-lived cookie so this link downloads normally.', [], $options),
+      'preparing' => (string) $this->t('Preparing…', [], $options),
+      'retry' => (string) $this->t('Retry', [], $options),
+      'stepUpFailed' => (string) $this->t('Step-up failed.', [], $options),
+      'checkingSession' => (string) $this->t('Checking signed-in session…', [], $options),
+      'openingDownload' => (string) $this->t('Opening download…', [], $options),
+      'invalidAccessToken' => (string) $this->t('The provided access token is not a valid compact JWS (expected xxxxx.yyyyy.zzzzz). Sign in again, or clear the stored token (window.fileGateAccessToken or sessionStorage.file_gate_access_token) and retry.', [], $options),
+      'redirecting' => (string) $this->t('Redirecting to sign in…', [], $options),
+      'noAccessToken' => (string) $this->t('No access token and no SSO session. After IdP login, set sessionStorage.file_gate_access_token or window.fileGateAccessToken, then retry. See docs/assurance-redeem.md.', [], $options),
+      'verifyingAssurance' => (string) $this->t('Verifying assurance…', [], $options),
+      'invalidDpop' => (string) $this->t('The provided DPoP proof is not a valid compact JWS (expected xxxxx.yyyyy.zzzzz). Set window.fileGateDpopProof to a freshly signed proof and retry.', [], $options),
+      'noWebauthn' => (string) $this->t('This browser does not support WebAuthn.', [], $options),
+      'requestingChallenge' => (string) $this->t('Requesting challenge…', [], $options),
+      'touchAuthenticator' => (string) $this->t('Touch your authenticator…', [], $options),
+      'noCredential' => (string) $this->t('No credential returned.', [], $options),
+      'verifying' => (string) $this->t('Verifying…', [], $options),
+      'failedSeeConsole' => (string) $this->t('Step-up failed — see the browser console for details.', [], $options),
+    ];
   }
 
   /**
@@ -522,6 +586,8 @@ HTML;
 
   /**
    * JSON error helper.
+   *
+   * Bodies stay English on purpose: these are API errors, not visitor HTML.
    */
   private function error(string $message, int $status): JsonResponse {
     $response = new JsonResponse(['error' => $message], $status);
