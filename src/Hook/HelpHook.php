@@ -9,7 +9,7 @@ use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 
 /**
- * Implements hook_help().
+ * Help text for File Gate module pages.
  */
 final class HelpHook {
 

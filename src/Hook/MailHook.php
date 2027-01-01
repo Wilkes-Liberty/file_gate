@@ -8,10 +8,10 @@ use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 
 /**
- * Implements hook_mail().
+ * Builds the one-time passcode email for the `otp` gate method.
  *
- * Builds the one-time passcode email for the `otp` gate method. The code
- * itself is passed in params (never stored or logged in plaintext elsewhere).
+ * The code itself is passed in params (never stored or logged in plaintext
+ * elsewhere).
  */
 final class MailHook {
 

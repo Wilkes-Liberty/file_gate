@@ -47,7 +47,7 @@ final class FileGateResolver {
    * Constructs the resolver.
    *
    * @param \Drupal\file\FileReferenceResolver $fileReferenceResolver
-   *   Core's resolver or its revision-aware backport for older core.
+   *   Core's FileReferenceResolver or File Gate's FreshFileReferenceResolver.
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
    *   The entity type manager (loads field storage configs).
    * @param \Drupal\Core\StreamWrapper\StreamWrapperManagerInterface $streamWrapperManager
