@@ -9,7 +9,7 @@ use Drupal\file_gate\Service\EnrolledGrantStore;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * Implements hook_cron().
+ * Garbage-collects expired enrolled grant records on cron.
  *
  * Deletes expired enrolled grant records, counters and kill horizons in
  * bounded batches. Field protection markers never expire.

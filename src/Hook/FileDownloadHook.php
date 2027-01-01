@@ -12,10 +12,10 @@ use Drupal\file_gate\FileGateResolver;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * Implements hook_file_download().
+ * Denies the raw /system/files path for gated private files.
  *
- * Denies the raw /system/files path for gated private files; this hook never
- * grants access. Returning -1 vetoes core's permissive private-file access.
+ * This hook never grants access. Returning -1 vetoes core's permissive
+ * private-file access.
  */
 final class FileDownloadHook {
 

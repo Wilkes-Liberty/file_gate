@@ -57,7 +57,6 @@ abstract class GateMethodBase extends PluginBase implements GateMethodInterface,
    * {@inheritdoc}
    */
   public function fieldSettingsForm(array $settings): array {
-    // Methods with no settings expose no form.
     return [];
   }
 
@@ -75,7 +74,6 @@ abstract class GateMethodBase extends PluginBase implements GateMethodInterface,
    *   The form state, for setting validation errors.
    */
   public function fieldSettingsValidate(array $values, FormStateInterface $form_state): void {
-    // No validation by default.
   }
 
   /**
