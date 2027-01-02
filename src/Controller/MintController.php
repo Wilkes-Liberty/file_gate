@@ -142,7 +142,6 @@ final class MintController implements ContainerInjectionInterface {
       return new JsonResponse(['error' => 'Invalid JSON body.'], Response::HTTP_BAD_REQUEST);
     }
 
-    // Resolve the target file. Returns a JsonResponse (error) or the file.
     $secret_id = $request->attributes->get(SecretRegistryInterface::REQUEST_ATTR_SECRET_ID);
     $secret_id = is_string($secret_id) && $secret_id !== '' ? $secret_id : NULL;
     $file = $this->fileTargetResolver->resolve($data, fn (FileInterface $candidate): bool => $this->mintableFields($candidate, $secret_id) !== []);

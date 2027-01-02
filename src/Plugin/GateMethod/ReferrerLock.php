@@ -137,7 +137,6 @@ final class ReferrerLock extends SignedUrl {
    * {@inheritdoc}
    */
   public function fieldSettingsForm(array $settings): array {
-    // Inherit signed_url's ttl / available_until / max_uses, then add the lock.
     return parent::fieldSettingsForm($settings) + [
       'allowed_origins' => [
         '#type' => 'textarea',
