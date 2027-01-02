@@ -63,7 +63,7 @@ final class WebAuthnCeremony {
   /**
    * Whether the WebAuthn library is loadable.
    */
-  public function isAvailable(): bool {
+  private function isAvailable(): bool {
     return class_exists(CeremonyStepManagerFactory::class)
       && class_exists(WebauthnSerializerFactory::class);
   }

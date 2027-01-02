@@ -229,7 +229,7 @@ final class Assurance extends SignedUrl implements ContextualMintInterface, Chal
    * @return list<string>
    *   Accepted acr strings across all trusted issuers.
    */
-  public function requiredAcrList(): array {
+  private function requiredAcrList(): array {
     return TrustedIssuerSet::fromSettings($this->configuration)->acrUnion();
   }
 
