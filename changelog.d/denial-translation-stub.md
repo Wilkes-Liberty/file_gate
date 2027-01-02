@@ -1,4 +1,4 @@
 ---
 section: Tests
 ---
-The download denial test now stubs only the translation method it exercises.
+Download denial and step-up tests share a stub for the translation method they exercise.
