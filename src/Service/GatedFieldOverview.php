@@ -10,7 +10,7 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 /**
  * Lists the fields whose storage is marked as gated.
  *
- * Shared by the settings form and by status reporting, so both describe the
+ * Shared by the settings form and by MCP tools, so both describe the
  * same set. Returns data only; callers decide how to render it.
  */
 final class GatedFieldOverview {

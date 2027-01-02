@@ -80,7 +80,6 @@ abstract class GateMethodBase extends PluginBase implements GateMethodInterface,
    * {@inheritdoc}
    */
   public function fieldSettingsSubmit(array $values): array {
-    // By default persist the submitted values verbatim.
     return $values;
   }
 

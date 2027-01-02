@@ -46,7 +46,7 @@ final class SettingsForm extends ConfigFormBase {
    * @param \Drupal\file_gate\Service\FileGateMetrics $metrics
    *   Dashboard metrics.
    * @param \Drupal\file_gate\Service\GatedFieldOverview $gatedFields
-   *   Gated field overview, shared with status reporting.
+   *   Gated field overview, shared with MCP tools.
    */
   public function __construct(
     ConfigFactoryInterface $config_factory,
