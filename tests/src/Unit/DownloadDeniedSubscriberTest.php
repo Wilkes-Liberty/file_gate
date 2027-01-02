@@ -7,7 +7,7 @@ namespace Drupal\Tests\file_gate\Unit;
 use Drupal\Core\Language\Language;
 use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Tests\UnitTestCase;
-use Drupal\Tests\file_gate\Stub\PrefixTranslation;
+use Drupal\Tests\file_gate\Stub\PrefixTranslationTrait;
 use Drupal\file_gate\EventSubscriber\DownloadDeniedSubscriber;
 use PHPUnit\Framework\Attributes\Group;
 use Symfony\Component\HttpFoundation\Request;
@@ -20,6 +20,8 @@ use Symfony\Component\HttpKernel\HttpKernelInterface;
  */
 #[Group('file_gate')]
 final class DownloadDeniedSubscriberTest extends UnitTestCase {
+
+  use PrefixTranslationTrait;
 
   /**
    * Visible copy goes through t() and html lang follows the interface language.
@@ -83,7 +85,7 @@ final class DownloadDeniedSubscriberTest extends UnitTestCase {
     $manager = $this->createMock(LanguageManagerInterface::class);
     $manager->method('getCurrentLanguage')->willReturn($language);
     $subscriber = new DownloadDeniedSubscriber($manager);
-    $subscriber->setStringTranslation(new PrefixTranslation('XX:', $override));
+    $subscriber->setStringTranslation($this->prefixTranslation($override));
     return $subscriber;
   }
 

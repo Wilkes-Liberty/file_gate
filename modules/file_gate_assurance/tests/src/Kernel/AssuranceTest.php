@@ -18,7 +18,7 @@ use Drupal\Core\StreamWrapper\PrivateStream;
 use Drupal\Core\StreamWrapper\StreamWrapperInterface;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\file_gate\Kernel\TestGrantParticipant;
-use Drupal\Tests\file_gate\Stub\PrefixTranslation;
+use Drupal\Tests\file_gate\Stub\PrefixTranslationTrait;
 use Drupal\Tests\user\Traits\UserCreationTrait;
 use Drupal\entity_test\Entity\EntityTest;
 use Drupal\field\Entity\FieldConfig;
@@ -56,6 +56,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 #[RunTestsInSeparateProcesses]
 final class AssuranceTest extends KernelTestBase {
 
+  use PrefixTranslationTrait;
   use UserCreationTrait;
 
   /**
@@ -1260,7 +1261,7 @@ final class AssuranceTest extends KernelTestBase {
     $manager->method('getCurrentLanguage')->willReturn($language);
     $this->container->set('language_manager', $manager);
     $controller = BridgeController::create($this->container);
-    $controller->setStringTranslation(new PrefixTranslation());
+    $controller->setStringTranslation($this->prefixTranslation());
 
     $html = (string) $controller->stepUpPage($request)->getContent();
     $this->assertStringContainsString('lang="fr"', $html);
@@ -1281,7 +1282,7 @@ final class AssuranceTest extends KernelTestBase {
     $request = Request::create('/api/file-gate/assurance/step-up', 'GET', $query);
 
     $controller = BridgeController::create($this->container);
-    $controller->setStringTranslation(new PrefixTranslation('XX:', '<img src=x onerror=alert(1)>'));
+    $controller->setStringTranslation($this->prefixTranslation('<img src=x onerror=alert(1)>'));
     $html = (string) $controller->stepUpPage($request)->getContent();
 
     $this->assertStringNotContainsString('<img src=x onerror=alert(1)>', $html);
@@ -1293,7 +1294,7 @@ final class AssuranceTest extends KernelTestBase {
    */
   public function testBridgeJsonErrorsStayEnglish(): void {
     $controller = BridgeController::create($this->container);
-    $controller->setStringTranslation(new PrefixTranslation());
+    $controller->setStringTranslation($this->prefixTranslation());
     $request = Request::create('/api/file-gate/assurance/bridge', 'POST');
     $response = $controller->establish($request);
     $this->assertSame(400, $response->getStatusCode());
